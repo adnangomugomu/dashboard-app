@@ -66,6 +66,8 @@ const COMMAND_ICONS = [
 
 let commandBuffer = '';
 let commandStatus = 'stopped';
+let backgroundCommands = [];
+let backgroundSig = '';
 
 let monitorBuffer = '';
 let monitorTerm = null;
@@ -154,6 +156,7 @@ function renderAll() {
   renderServices();
   renderLogHeader();
   renderLogContent();
+  refreshBackground();
 }
 
 function renderNav() {
@@ -1267,17 +1270,34 @@ function buildSavedCommand(command) {
   const icon = el('div', 'saved-command-icon', command.icon || '⌨️');
 
   const info = el('div', 'saved-command-info');
-  info.append(
-    el('strong', null, command.name),
-    el('code', null, command.command)
-  );
+  const title = el('strong', null, command.name);
+  if (command.background) title.append(el('span', 'cmd-badge', 'background'));
+  info.append(title, el('code', null, command.command));
 
   const actions = el('div', 'saved-command-actions');
 
-  const runBtn = el('button', 'btn btn-run', '▶ Run');
+  const bgItem = command.background
+    ? backgroundCommands.find((item) => item.command === command.command)
+    : null;
+
+  const runBtn = el('button', 'btn btn-run', bgItem ? '■ Stop' : '▶ Run');
   runBtn.type = 'button';
-  runBtn.title = 'Jalankan command';
-  runBtn.addEventListener('click', () => runLinuxCommand(command.command));
+  runBtn.title = bgItem
+    ? `Hentikan proses background (pid ${bgItem.pid})`
+    : command.background
+      ? 'Jalankan di background'
+      : 'Jalankan command';
+  runBtn.addEventListener('click', () => {
+    if (bgItem) {
+      stopBackgroundCommand(command, bgItem.pid);
+      return;
+    }
+    if (command.background) {
+      runBackgroundCommand(command);
+      return;
+    }
+    runLinuxCommand(command.command);
+  });
 
   const editBtn = el('button', 'btn tiny', '✎');
   editBtn.type = 'button';
@@ -1319,6 +1339,21 @@ function openCommandModal(command) {
     { allowNone: false, label: 'Ikon command' }
   );
 
+  const backgroundInput = makeInput('checkbox');
+  backgroundInput.checked = isEdit ? command.background === true : false;
+
+  const backgroundWrap = el('label', 'field-check');
+  const backgroundText = el('div');
+  backgroundText.append(
+    el('strong', null, 'Jalankan di background'),
+    el(
+      'small',
+      null,
+      'Untuk proses lama seperti emulator: tetap hidup saat command lain dijalankan. Output tidak ditampilkan.'
+    )
+  );
+  backgroundWrap.append(backgroundInput, backgroundText);
+
   const form = el('form', 'modal-form');
   form.append(
     makeField('Nama command', nameInput, 'Nama untuk mengenali command ini.'),
@@ -1327,7 +1362,8 @@ function openCommandModal(command) {
       'Command',
       commandInput,
       'Contoh AVD: emulator -avd <nama_avd> · wipe data: emulator -avd <nama_avd> -wipe-data'
-    )
+    ),
+    backgroundWrap
   );
 
   mountModal(form, {
@@ -1345,12 +1381,14 @@ function openCommandModal(command) {
           name,
           command: value,
           icon: selectedIcon || null,
+          background: backgroundInput.checked === true,
         });
       } else {
         await bridge.addCommand({
           name,
           command: value,
           icon: selectedIcon || '⌨️',
+          background: backgroundInput.checked === true,
         });
       }
       await reload();
@@ -1366,6 +1404,51 @@ async function deleteSavedCommand(command) {
   await bridge.deleteCommand(command.id);
   await reload();
   toast('Command dihapus.', 'success');
+}
+
+async function refreshBackground() {
+  let list = [];
+  try {
+    list = (await bridge.backgroundStatus()) || [];
+  } catch {
+    list = [];
+  }
+
+  const sig = list
+    .map((item) => `${item.pid}:${item.command}`)
+    .sort()
+    .join('|');
+  if (sig === backgroundSig) return;
+
+  backgroundSig = sig;
+  backgroundCommands = list;
+  renderCommands();
+}
+
+async function runBackgroundCommand(command) {
+  const result = await bridge.runBackgroundCommand(command.command);
+  if (!result || !result.ok) {
+    const pesan = (result && result.error) || 'Gagal menjalankan command.';
+    toast(pesan, 'error');
+    appendCommandOutput(`\n[gagal] ${pesan}\n`);
+    return;
+  }
+
+  toast(`Berjalan di background (pid ${result.pid}).`, 'success');
+  await refreshBackground();
+}
+
+async function stopBackgroundCommand(command, pid) {
+  const ok = window.confirm(
+    `Hentikan "${command.name}" (pid ${pid})?`
+  );
+  if (!ok) return;
+
+  const result = await bridge.stopBackgroundCommand(pid);
+  if (!result || !result.ok) {
+    toast((result && result.error) || 'Gagal menghentikan command.', 'error');
+  }
+  setTimeout(refreshBackground, 500);
 }
 
 function updateCommandUi() {
@@ -1395,20 +1478,26 @@ async function runLinuxCommand(command) {
   const cmd = String(command || '').trim();
   if (!cmd) return;
 
-  commandBuffer = '';
-  commandStatus = 'running';
-  $('cmdOutput').textContent = `$ ${cmd}\n\n`;
-  $('cmdTitle').textContent = cmd;
-  updateCommandUi();
+  // Jangan hentikan command lain tanpa persetujuan (mis. emulator yang sedang
+  // berjalan). Command baru memakai slot yang sama dengan command lama.
+  const adaYangJalan = commandStatus === 'running';
+  if (adaYangJalan) {
+    const lanjut = window.confirm(
+      'Masih ada command yang berjalan dan akan dihentikan.\nLanjut jalankan command baru?'
+    );
+    if (!lanjut) return;
+  }
 
   const result = await bridge.runCommand(cmd);
-  if (!result || !result.ok) {
+  if (result && result.ok) return;
+
+  const pesan = (result && result.error) || 'Command gagal dijalankan.';
+  if (!adaYangJalan) {
     commandStatus = 'error';
-    appendCommandOutput(
-      `\n[gagal] ${(result && result.error) || 'Command gagal dijalankan.'}\n`
-    );
     updateCommandUi();
   }
+  appendCommandOutput(`\n[gagal] ${pesan}\n`);
+  toast(pesan, 'error');
 }
 
 async function stopLinuxCommand() {
@@ -1644,11 +1733,9 @@ async function init() {
   bridge.onCommandData((text) => appendCommandOutput(text));
 
   bridge.onCommandStart(({ command }) => {
-    if ($('cmdTitle').textContent !== command) {
-      commandBuffer = '';
-      $('cmdOutput').textContent = `$ ${command}\n\n`;
-      $('cmdTitle').textContent = command;
-    }
+    commandBuffer = '';
+    $('cmdOutput').textContent = `$ ${command}\n\n`;
+    $('cmdTitle').textContent = command;
     commandStatus = 'running';
     updateCommandUi();
   });
@@ -1665,6 +1752,10 @@ async function init() {
     commandStatus = 'error';
     appendCommandOutput(`\n[error] ${message}\n`);
     updateCommandUi();
+  });
+
+  bridge.onCommandBackgroundExit(() => {
+    refreshBackground();
   });
 
   bridge.onMonitorData((data) => {

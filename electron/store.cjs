@@ -246,6 +246,7 @@ class Store {
       name: String(data.name).trim(),
       command: String(data.command).trim(),
       icon: data.icon ? String(data.icon).slice(0, 16) : null,
+      background: data.background === true,
       createdAt: new Date().toISOString(),
     };
     this.data.commands.push(command);
@@ -262,6 +263,9 @@ class Store {
     }
     if (patch.icon !== undefined) {
       command.icon = patch.icon ? String(patch.icon).slice(0, 16) : null;
+    }
+    if (patch.background !== undefined) {
+      command.background = patch.background === true;
     }
     this.save();
     return command;

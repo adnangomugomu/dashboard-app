@@ -378,6 +378,18 @@ function registerIpc() {
     }
     return runner.run(cmd);
   });
+  ipcMain.handle('command:run-background', (_e, command) => {
+    const cmd = String(command || '').trim();
+    if (!cmd) return { ok: false, error: 'Command kosong.' };
+    if (cmd.length > 2000) {
+      return { ok: false, error: 'Command terlalu panjang.' };
+    }
+    return runner.runBackground(cmd);
+  });
+  ipcMain.handle('command:background-status', () => runner.backgroundStatus());
+  ipcMain.handle('command:background-stop', (_e, pid) =>
+    runner.stopBackground(pid)
+  );
   ipcMain.handle('command:add', (_e, data) => store.addCommand(data));
   ipcMain.handle('command:update', (_e, id, patch) =>
     store.updateCommand(id, patch)
@@ -418,6 +430,9 @@ if (!app.requestSingleInstanceLock()) {
     runner.on('start', (payload) => send('command:start', payload));
     runner.on('exit', (payload) => send('command:exit', payload));
     runner.on('error', (payload) => send('command:error', payload));
+    runner.on('background-exit', (payload) =>
+      send('command:background-exit', payload)
+    );
 
     pm.on('log', ({ id, text }) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -488,7 +503,10 @@ app.on('before-quit', () => {
   }
   if (pm) pm.stopAll();
   if (monitor) monitor.stop();
-  if (runner) runner.stop();
+  if (runner) {
+    runner.stop();
+    runner.stopAllBackground();
+  }
   if (monitorLayar) monitorLayar.stop();
   if (presence) presence.stop();
 });
@@ -499,7 +517,10 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     isQuitting = true;
     if (pm) pm.stopAll();
     if (monitor) monitor.stop();
-    if (runner) runner.stop();
+    if (runner) {
+      runner.stop();
+      runner.stopAllBackground();
+    }
     if (monitorLayar) monitorLayar.stop();
     if (presence) presence.stop();
     app.quit();

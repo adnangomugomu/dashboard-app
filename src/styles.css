@@ -1306,6 +1306,51 @@ button {
   color: var(--muted-2);
 }
 
+.field-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #0a0f16;
+  border: 1px solid #26313f;
+  border-radius: 9px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.field-check input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--cyan);
+  flex: 0 0 auto;
+}
+.field-check > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.field-check strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #aabacd;
+}
+.field-check small {
+  font-size: 11px;
+  color: var(--muted-2);
+}
+
+.cmd-badge {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid #2a3a4d;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
 .field input,
 .field select {
   width: 100%;

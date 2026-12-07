@@ -39,6 +39,11 @@ contextBridge.exposeInMainWorld('api', {
   checkServer: () => ipcRenderer.invoke('server:check'),
 
   runCommand: (command) => ipcRenderer.invoke('command:run', command),
+  runBackgroundCommand: (command) =>
+    ipcRenderer.invoke('command:run-background', command),
+  backgroundStatus: () => ipcRenderer.invoke('command:background-status'),
+  stopBackgroundCommand: (pid) =>
+    ipcRenderer.invoke('command:background-stop', pid),
   addCommand: (data) => ipcRenderer.invoke('command:add', data),
   updateCommand: (id, patch) =>
     ipcRenderer.invoke('command:update', id, patch),
@@ -60,6 +65,10 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('command:exit', (_event, payload) => callback(payload)),
   onCommandError: (callback) =>
     ipcRenderer.on('command:error', (_event, payload) => callback(payload)),
+  onCommandBackgroundExit: (callback) =>
+    ipcRenderer.on('command:background-exit', (_event, payload) =>
+      callback(payload)
+    ),
 
   onLog: (callback) =>
     ipcRenderer.on('service:log', (_event, payload) => callback(payload)),
