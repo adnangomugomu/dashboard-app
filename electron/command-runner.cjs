@@ -3,6 +3,7 @@
 const { spawn } = require('node:child_process');
 const os = require('node:os');
 const { EventEmitter } = require('node:events');
+const shellEnv = require('./shell-env.cjs');
 
 const MAX_BUFFER = 500_000;
 
@@ -31,7 +32,7 @@ class CommandRunner extends EventEmitter {
         cwd: os.homedir(),
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, FORCE_COLOR: '0' },
+        env: shellEnv.env({ FORCE_COLOR: '0' }),
       });
     } catch (err) {
       this.emit('error', { message: err.message });

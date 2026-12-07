@@ -2,6 +2,7 @@
 
 const os = require('node:os');
 const { EventEmitter } = require('node:events');
+const shellEnv = require('./shell-env.cjs');
 
 let pty = null;
 try {
@@ -47,7 +48,7 @@ class MonitorManager extends EventEmitter {
         cols,
         rows,
         cwd: os.homedir(),
-        env: { ...process.env, TERM: 'xterm-256color' },
+        env: shellEnv.env({ TERM: 'xterm-256color' }),
       });
     } catch (err) {
       this.term = null;

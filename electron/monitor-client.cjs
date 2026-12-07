@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { desktopCapturer, nativeImage, screen } = require('electron');
 const MONITOR_CONFIG = require('./monitor-config.cjs');
+const shellEnv = require('./shell-env.cjs');
 
 /**
  * MonitorClient — jembatan antara backend NestJS dan layar komputer.
@@ -290,7 +291,7 @@ class MonitorClient extends EventEmitter {
   /** Jalankan utilitas capture dan tunggu selesai. */
   _jalankan(cmd, args) {
     return new Promise((resolve, reject) => {
-      execFile(cmd, args, { timeout: 30000 }, (err, _stdout, stderr) => {
+      execFile(cmd, args, { timeout: 30000, env: shellEnv.env() }, (err, _stdout, stderr) => {
         if (err) {
           const alasan = err.killed
             ? 'waktu habis'

@@ -3,6 +3,7 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const { EventEmitter } = require('node:events');
+const shellEnv = require('./shell-env.cjs');
 
 const MAX_LOG_CHUNKS = 3000;
 const KILL_GRACE_MS = 4000;
@@ -77,7 +78,7 @@ class ProcessManager extends EventEmitter {
         shell: true,
         detached: true, // jadikan leader process group agar bisa kill seluruh tree
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, FORCE_COLOR: '1' },
+        env: shellEnv.env({ FORCE_COLOR: '1' }),
       });
     } catch (err) {
       this.appendLog(service.id, `[gagal menjalankan] ${err.message}\n`);
