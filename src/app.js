@@ -985,6 +985,94 @@ function closeModal() {
   $('modalRoot').textContent = '';
 }
 
+/**
+ * Dialog konfirmasi bergaya aplikasi (bukan window.confirm).
+ *
+ * Ditumpuk di atas modal yang sedang terbuka tanpa menutupnya, dan
+ * mengembalikan Promise<boolean>: true bila pengguna menyetujui.
+ */
+function confirmDialog(options = {}) {
+  const {
+    title = 'Konfirmasi',
+    subtitle = '',
+    message = '',
+    facts = [],
+    confirmLabel = 'Lanjutkan',
+    cancelLabel = 'Batal',
+    icon = '❔',
+    tone = 'primary',
+  } = options;
+
+  return new Promise((resolve) => {
+    const overlay = el('div', 'modal-overlay modal-overlay-confirm');
+    const modal = el('div', 'modal modal-confirm');
+
+    const head = el('div', 'confirm-head');
+    head.append(
+      el('div', `confirm-icon ${tone}`, icon),
+      (() => {
+        const text = el('div', 'confirm-head-text');
+        text.append(el('h2', null, title));
+        if (subtitle) text.append(el('p', null, subtitle));
+        return text;
+      })()
+    );
+
+    const body = el('div', 'confirm-body');
+    if (message) body.append(el('p', 'confirm-message', message));
+    if (facts.length > 0) {
+      const list = el('ul', 'confirm-facts');
+      for (const fact of facts) {
+        const item = el('li');
+        item.append(el('span', null, fact.label));
+        item.append(el('strong', null, fact.value));
+        list.append(item);
+      }
+      body.append(list);
+    }
+
+    const foot = el('div', 'confirm-actions');
+    const cancelBtn = el('button', 'btn ghost', cancelLabel);
+    cancelBtn.type = 'button';
+    const okBtn = el(
+      'button',
+      `btn ${tone === 'danger' ? 'danger' : 'primary'} confirm-ok`,
+      confirmLabel
+    );
+    okBtn.type = 'button';
+    foot.append(cancelBtn, okBtn);
+
+    modal.append(head, body, foot);
+    overlay.append(modal);
+
+    let settled = false;
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        finish(false);
+      }
+    };
+
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+      resolve(value);
+    };
+
+    overlay.addEventListener('mousedown', (event) => {
+      if (event.target === overlay) finish(false);
+    });
+    cancelBtn.addEventListener('click', () => finish(false));
+    okBtn.addEventListener('click', () => finish(true));
+    document.addEventListener('keydown', onKey);
+
+    document.body.append(overlay);
+    setTimeout(() => okBtn.focus(), 30);
+  });
+}
+
 function makeInput(type, props = {}) {
   const input = document.createElement('input');
   input.type = type;
@@ -2457,19 +2545,48 @@ async function openDbAccountModal(account) {
               .map((row) => ({ database: row.database }))
           : [];
 
-      const aksesNote =
-        privileges.length > 0
-          ? `\n\n${privileges.length} pengaturan akses akan diterapkan di server.`
-          : '';
       const label =
         connection.engine === 'mysql'
           ? `${username}@${hostInput.value.trim() || '%'}`
           : username;
-      const ok = window.confirm(
-        isEdit
-          ? `Simpan perubahan akun "${label}"?${aksesNote}`
-          : `Buat akun "${label}"?${aksesNote}`
-      );
+      const aksesValue =
+        privileges.length === 0
+          ? 'Tanpa akses database'
+          : privileges.length <= 2
+            ? privileges
+                .map(
+                  (row) =>
+                    `${row.database} (${DB_LEVEL_LABELS[row.level] || row.level})`
+                )
+                .join(', ')
+            : `${privileges.length} database`;
+      const facts = [
+        { label: 'Akun', value: label },
+        {
+          label: 'Koneksi',
+          value: `${dbEngineLabel(connection)} · ${connection.name}`,
+        },
+        { label: 'Hak akses', value: aksesValue },
+      ];
+      if (revoked.length > 0) {
+        facts.push({
+          label: 'Akses dicabut',
+          value: revoked.map((row) => row.database).join(', '),
+        });
+      }
+
+      const ok = await confirmDialog({
+        title: isEdit ? 'Simpan perubahan akun?' : 'Buat akun database baru?',
+        subtitle: isEdit
+          ? 'Perubahan langsung diterapkan ke server database.'
+          : 'Akun akan dibuat di server database.',
+        message: isEdit
+          ? 'Pastikan nama dan hak akses sudah benar. Password tidak ikut diubah di sini — gunakan menu Reset Password.'
+          : 'Salin password akun sebelum menyimpan; setelah tersimpan password tidak bisa dilihat lagi.',
+        facts,
+        confirmLabel: isEdit ? 'Simpan perubahan' : 'Buat akun',
+        icon: isEdit ? '💾' : '✨',
+      });
       if (!ok) return false;
 
       await bridge.saveDbAccount({
@@ -2668,7 +2785,10 @@ function bindStatic() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModal();
+    if (e.key !== 'Escape') return;
+    // Dialog konfirmasi di atas modal menangani Escape sendiri.
+    if (document.querySelector('.modal-confirm')) return;
+    closeModal();
   });
 }
 
