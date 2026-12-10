@@ -481,6 +481,15 @@ function registerIpc() {
 
   ipcMain.handle('db:connection:delete', (_e, id) => store.deleteDatabase(id));
 
+  ipcMain.handle('db:databases:list', async (_e, connectionId) => {
+    const connection = store.getDatabase(connectionId);
+    if (!connection) throw new Error('Koneksi database tidak ditemukan.');
+    return DbManager.listDatabases(
+      connection,
+      dbCrypto.decrypt(connection.adminPassword)
+    );
+  });
+
   ipcMain.handle('db:account:save', async (_e, data) => {
     const input = data || {};
     const existing = input.id ? store.findDbAccount(input.id) : null;

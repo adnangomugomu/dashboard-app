@@ -1931,13 +1931,29 @@ function randomDbPassword(length = 20) {
   return result;
 }
 
-function makePrivilegeRow(row = {}) {
+function makePrivilegeRow(row = {}, databases = null) {
   const wrap = el('div', 'db-priv-row');
 
-  const dbInput = makeInput('text', {
-    placeholder: 'nama_database',
-    value: row.database || '',
-  });
+  let dbInput;
+  if (Array.isArray(databases)) {
+    const options = [{ value: '', label: 'Pilih database…' }];
+    const known = new Set(databases);
+    if (row.database && !known.has(row.database)) {
+      options.push({
+        value: row.database,
+        label: `${row.database} (tidak ada di server)`,
+      });
+    }
+    for (const name of databases) {
+      options.push({ value: name, label: name });
+    }
+    dbInput = makeSelect(options, row.database || '');
+  } else {
+    dbInput = makeInput('text', {
+      placeholder: 'nama_database',
+      value: row.database || '',
+    });
+  }
 
   const level = makeSelect(
     [
@@ -2184,13 +2200,21 @@ function openDbConnectionModal(connection) {
   });
 }
 
-function openDbAccountModal(account) {
+async function openDbAccountModal(account) {
   const connection = currentDbConnection();
   if (!connection) {
     toast('Pilih koneksi terlebih dahulu.', 'error');
     return;
   }
   const isEdit = Boolean(account);
+
+  let databases = null;
+  try {
+    databases = await bridge.listDatabases(connection.id);
+  } catch {
+    // Gagal mengambil daftar database: fallback ke input manual.
+    databases = null;
+  }
 
   const usernameInput = makeInput('text', {
     placeholder: 'user_aplikasi',
@@ -2220,13 +2244,15 @@ function openDbAccountModal(account) {
       : [{ database: '', level: 'all', custom: '' }];
 
   for (const privilege of initialPrivileges) {
-    privilegesWrap.append(makePrivilegeRow(privilege));
+    privilegesWrap.append(makePrivilegeRow(privilege, databases));
   }
 
   const addPrivBtn = el('button', 'btn tiny', '+ Database');
   addPrivBtn.type = 'button';
   addPrivBtn.addEventListener('click', () => {
-    privilegesWrap.append(makePrivilegeRow({ database: '', level: 'all' }));
+    privilegesWrap.append(
+      makePrivilegeRow({ database: '', level: 'all' }, databases)
+    );
   });
 
   const projectPicker = makeProjectPicker(

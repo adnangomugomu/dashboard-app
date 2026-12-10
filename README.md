@@ -152,7 +152,8 @@ server. Alurnya:
 2. Isi **user admin** dan password admin. Password disimpan terenkripsi
    (safeStorage/keyring OS), tidak pernah ditulis ke log.
 3. Klik **+ Akun** untuk membuat akun: username, host (MySQL), password
-   (bisa **Generate**), hak akses per database, dan projek yang memakainya.
+   (bisa **Generate**), hak akses per database (nama database dipilih langsung
+   dari daftar database di server), dan projek yang memakainya.
 4. Tombol **Sinkron** mengimpor daftar user yang sudah ada di server sekaligus
    memperbarui **Akses di server**: daftar database dan privilege yang benar-benar
    dimiliki tiap user (MySQL: `SHOW GRANTS`; PostgreSQL: CONNECT/TEMP serta

@@ -337,8 +337,30 @@ async function test(connection, adminPassword) {
   return { ok: true, version };
 }
 
-async function listUsers(connection, adminPassword) {
+async function listDatabases(connection, adminPassword) {
   if (engineOf(connection) === 'mysql') {
+    const rows = await query(connection, adminPassword, 'SHOW DATABASES');
+    const systemDatabases = new Set([
+      'information_schema',
+      'performance_schema',
+      'mysql',
+      'sys',
+    ]);
+    return rows
+      .map((row) => row[0])
+      .filter((name) => name && !systemDatabases.has(name));
+  }
+
+  const rows = await query(
+    connection,
+    adminPassword,
+    'SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname',
+    { database: 'postgres' }
+  );
+  return rows.map((row) => row[0]).filter(Boolean);
+}
+
+async function listUsers(connection, adminPassword) {  if (engineOf(connection) === 'mysql') {
     const rows = await query(
       connection,
       adminPassword,
@@ -824,6 +846,7 @@ async function collectPrivileges(connection, adminPassword, accounts) {
 
 module.exports = {
   test,
+  listDatabases,
   listUsers,
   createUser,
   setPassword,
