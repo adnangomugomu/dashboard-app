@@ -26,8 +26,7 @@ kamu dari satu layar. Tidak perlu lagi buka banyak tab terminal dan mengetik
     aplikasi.
   - **Manajemen Database** — simpan koneksi MySQL/MariaDB dan PostgreSQL (lewat
     SSH atau langsung host:port), catat akun per koneksi, atur hak akses per
-    database, ganti password langsung ke server, sinkron akun dari server, dan
-    tautkan akun ke projek agar mudah dilacak.
+    database, ganti password langsung ke server, dan sinkron akun dari server.
 - **Halaman Beranda** — klik logo AdnanDev untuk kembali ke Beranda. Menampilkan
   total projek, total service, jumlah service berjalan, dan jumlah error.
 - **Ikon per service** — pilih ikon (globe, server, database, API, docker, dll)
@@ -152,8 +151,8 @@ server. Alurnya:
 2. Isi **user admin** dan password admin. Password disimpan terenkripsi
    (safeStorage/keyring OS), tidak pernah ditulis ke log.
 3. Klik **+ Akun** untuk membuat akun: username, host (MySQL), password
-   (bisa **Generate**), hak akses per database (nama database dipilih langsung
-   dari daftar database di server), dan projek yang memakainya.
+   (bisa **Generate**), dan hak akses per database (nama database dipilih
+   langsung dari daftar database di server).
 4. Tombol **Sinkron** mengimpor daftar user yang sudah ada di server sekaligus
    memperbarui **Akses di server**: daftar database dan privilege yang benar-benar
    dimiliki tiap user (MySQL: `SHOW GRANTS`; PostgreSQL: CONNECT/TEMP serta

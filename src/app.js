@@ -1840,17 +1840,6 @@ function buildDbAccountCard(account, connection) {
     meta.append(serverChips);
   }
 
-  const projectNames = (account.projectIds || [])
-    .map((id) => {
-      const project = (state.data.projects || []).find((p) => p.id === id);
-      return project ? project.name : null;
-    })
-    .filter(Boolean);
-
-  if (projectNames.length > 0) {
-    meta.append(el('span', 'db-account-projects', `Dipakai: ${projectNames.join(', ')}`));
-  }
-
   if (!account.hasPassword) {
     meta.append(el('span', 'db-warn', 'Password belum tersimpan.'));
   }
@@ -1991,33 +1980,6 @@ function makePrivilegeRow(row = {}, databases = null) {
   });
 
   return wrap;
-}
-
-function makeProjectPicker(selectedIds) {
-  const wrap = el('div', 'db-project-grid');
-  const projects = state.data.projects || [];
-  const boxes = [];
-
-  if (projects.length === 0) {
-    wrap.append(el('p', 'muted', 'Belum ada projek.'));
-    return { wrap, read: () => [] };
-  }
-
-  for (const project of projects) {
-    const label = el('label', 'db-project-item');
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.value = project.id;
-    input.checked = (selectedIds || []).includes(project.id);
-    label.append(input, el('span', null, project.name));
-    wrap.append(label);
-    boxes.push(input);
-  }
-
-  return {
-    wrap,
-    read: () => boxes.filter((box) => box.checked).map((box) => box.value),
-  };
 }
 
 function openDbConnectionModal(connection) {
@@ -2255,10 +2217,6 @@ async function openDbAccountModal(account) {
     );
   });
 
-  const projectPicker = makeProjectPicker(
-    isEdit ? account.projectIds || [] : []
-  );
-
   const noteInput = makeTextarea({
     placeholder: 'Catatan, mis. dipakai aplikasi apa dan di server mana.',
     value: isEdit ? account.note || '' : '',
@@ -2289,8 +2247,7 @@ async function openDbAccountModal(account) {
 
   form.append(
     privField,
-    makeField('Dipakai projek', projectPicker.wrap, 'Opsional. Membantu saat ganti password.'),
-    makeField('Catatan', noteInput)
+    makeField('Catatan', noteInput, 'Opsional.', 'form-span')
   );
 
   mountModal(form, {
@@ -2322,7 +2279,6 @@ async function openDbAccountModal(account) {
         password: password.input.value,
         privileges,
         revoked,
-        projectIds: projectPicker.read(),
         note: noteInput.value.trim(),
       });
 

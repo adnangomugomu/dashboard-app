@@ -574,9 +574,11 @@ function registerIpc() {
         custom: String((row && row.custom) || ''),
       })),
       serverPrivileges,
-      projectIds: Array.isArray(input.projectIds) ? input.projectIds : [],
       note: input.note ? String(input.note) : '',
     };
+    if (Array.isArray(input.projectIds)) {
+      patch.projectIds = input.projectIds;
+    }
     if (password) patch.passwordEnc = passwordEnc;
 
     const saved = existing
