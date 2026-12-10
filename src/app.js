@@ -2457,6 +2457,21 @@ async function openDbAccountModal(account) {
               .map((row) => ({ database: row.database }))
           : [];
 
+      const aksesNote =
+        privileges.length > 0
+          ? `\n\n${privileges.length} pengaturan akses akan diterapkan di server.`
+          : '';
+      const label =
+        connection.engine === 'mysql'
+          ? `${username}@${hostInput.value.trim() || '%'}`
+          : username;
+      const ok = window.confirm(
+        isEdit
+          ? `Simpan perubahan akun "${label}"?${aksesNote}`
+          : `Buat akun "${label}"?${aksesNote}`
+      );
+      if (!ok) return false;
+
       await bridge.saveDbAccount({
         id: isEdit ? account.id : undefined,
         connectionId: connection.id,
