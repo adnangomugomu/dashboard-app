@@ -1407,6 +1407,33 @@ button {
   flex-wrap: wrap;
 }
 
+.db-database-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 24px;
+  padding: 0 2px;
+}
+
+.db-database-bar .db-chips {
+  flex: 1;
+  min-width: 0;
+}
+
+.db-database-refresh {
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.db-chip-db {
+  color: #cbd9e8;
+  border-color: #2a394b;
+  background: #0d151f;
+}
+
 .db-detail-empty {
   flex: 1;
   min-height: 180px;

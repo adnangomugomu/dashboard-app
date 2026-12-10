@@ -8,6 +8,7 @@ const state = {
   projectId: null,
   serviceId: null,
   dbConnectionId: null,
+  dbDatabaseCache: {},
   security: { encryptionAvailable: true, backend: 'unknown' },
   statuses: {}, // id -> { status, pid }
   logs: {}, // id -> string
@@ -1713,7 +1714,70 @@ function renderDatabase() {
 
   $('dbConnName').textContent = current.name || '(tanpa nama)';
   $('dbConnMeta').textContent = dbConnectionMeta(current);
+  ensureDbDatabases(current.id);
+  renderDbDatabaseChips();
   renderDbAccounts(current);
+}
+
+async function loadDbDatabases(connectionId, options = {}) {
+  const cached = state.dbDatabaseCache[connectionId];
+  if (!options.force && cached && cached.status === 'ready') {
+    return cached.items;
+  }
+
+  state.dbDatabaseCache[connectionId] = {
+    status: 'loading',
+    items: cached ? cached.items : [],
+  };
+  if (state.dbConnectionId === connectionId) renderDbDatabaseChips();
+
+  try {
+    const items = await bridge.listDatabases(connectionId);
+    state.dbDatabaseCache[connectionId] = { status: 'ready', items };
+  } catch (err) {
+    state.dbDatabaseCache[connectionId] = {
+      status: 'error',
+      items: [],
+      error: err && err.message ? err.message : String(err),
+    };
+  }
+
+  if (state.dbConnectionId === connectionId) renderDbDatabaseChips();
+  const entry = state.dbDatabaseCache[connectionId];
+  return entry.status === 'ready' ? entry.items : null;
+}
+
+function ensureDbDatabases(connectionId) {
+  if (!connectionId) return;
+  if (state.dbDatabaseCache[connectionId]) return;
+  loadDbDatabases(connectionId);
+}
+
+function renderDbDatabaseChips() {
+  const list = $('dbDatabaseList');
+  const current = currentDbConnection();
+  if (!list) return;
+
+  list.textContent = '';
+  if (!current) return;
+
+  const cached = state.dbDatabaseCache[current.id];
+  if (!cached || cached.status === 'loading') {
+    list.append(el('span', 'muted', 'Memuat daftar database…'));
+    return;
+  }
+  if (cached.status === 'error') {
+    list.append(el('span', 'db-warn', 'Gagal memuat daftar database.'));
+    return;
+  }
+  if (cached.items.length === 0) {
+    list.append(el('span', 'muted', 'Tidak ada database.'));
+    return;
+  }
+
+  for (const name of cached.items) {
+    list.append(el('span', 'db-chip db-chip-db', name));
+  }
 }
 
 function buildDbConnectionCard(connection) {
@@ -1770,11 +1834,7 @@ function buildDbAccountCard(account, connection) {
 
   const actions = el('div', 'db-account-actions');
 
-  const passBtn = el(
-    'button',
-    'btn tiny',
-    account.hasPassword ? 'Ganti password' : 'Set password'
-  );
+  const passBtn = el('button', 'btn tiny', 'Reset Password');
   passBtn.type = 'button';
   passBtn.addEventListener('click', () => openDbPasswordModal(account));
   actions.append(passBtn);
@@ -2155,6 +2215,7 @@ function openDbConnectionModal(connection) {
       });
 
       state.dbConnectionId = saved.id;
+      delete state.dbDatabaseCache[saved.id];
       await reload();
       toast(isEdit ? 'Koneksi diperbarui.' : 'Koneksi ditambahkan.', 'success');
       return true;
@@ -2171,11 +2232,11 @@ async function openDbAccountModal(account) {
   const isEdit = Boolean(account);
 
   let databases = null;
-  try {
-    databases = await bridge.listDatabases(connection.id);
-  } catch {
-    // Gagal mengambil daftar database: fallback ke input manual.
-    databases = null;
+  const cached = state.dbDatabaseCache[connection.id];
+  if (cached && cached.status === 'ready') {
+    databases = cached.items;
+  } else {
+    databases = await loadDbDatabases(connection.id, { force: true });
   }
 
   const usernameInput = makeInput('text', {
@@ -2307,9 +2368,9 @@ function openDbPasswordModal(account) {
   );
 
   mountModal(form, {
-    title: 'Ganti password database',
+    title: 'Reset password database',
     subtitle: `${dbEngineLabel(connection)} · ${connection.name}`,
-    submitLabel: 'Ganti password',
+    submitLabel: 'Reset Password',
     onSubmit: async () => {
       const value = password.input.value;
       if (!value) throw new Error('Password baru wajib diisi.');
@@ -2317,7 +2378,7 @@ function openDbPasswordModal(account) {
       await bridge.changeDbPassword(account.id, value);
       await reload();
       toast(
-        'Password diganti. Jangan lupa perbarui konfigurasi aplikasi terkait.',
+        'Password direset. Jangan lupa perbarui konfigurasi aplikasi terkait.',
         'success'
       );
       return true;
@@ -2331,7 +2392,9 @@ async function syncCurrentDbAccounts() {
 
   try {
     const result = await bridge.syncDbAccounts(connection.id);
+    delete state.dbDatabaseCache[connection.id];
     await reload();
+    loadDbDatabases(connection.id, { force: true });
     toast(
       `Sinkron selesai: ${result.total} akun di server, ${result.added} baru ditambahkan.`,
       'success'
@@ -2391,6 +2454,7 @@ async function deleteCurrentDbConnection() {
 
   try {
     await bridge.deleteDatabaseConnection(connection.id);
+    delete state.dbDatabaseCache[connection.id];
     state.dbConnectionId = null;
     await reload();
     toast('Koneksi dihapus.', 'success');
@@ -2410,6 +2474,11 @@ function bindStatic() {
     openDbConnectionModal()
   );
   $('dbBackBtn').addEventListener('click', goHome);
+  $('dbRefreshDatabasesBtn').addEventListener('click', () => {
+    if (state.dbConnectionId) {
+      loadDbDatabases(state.dbConnectionId, { force: true });
+    }
+  });
   $('dbTestBtn').addEventListener('click', testCurrentDbConnection);
   $('dbSyncBtn').addEventListener('click', syncCurrentDbAccounts);
   $('dbEditConnBtn').addEventListener('click', () => {

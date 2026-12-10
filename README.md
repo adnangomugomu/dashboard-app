@@ -159,11 +159,15 @@ server. Alurnya:
    SELECT/INSERT/UPDATE/DELETE per database). Informasi ini hanya untuk dilihat —
    perubahan akses tetap dilakukan lewat Edit akun, bukan otomatis dari hasil
    sinkron. Password user hasil sinkron tidak ikut terbaca; set ulang lewat
-   **Ganti password** bila perlu disimpan.
-5. Tombol **Ganti password** mengeksekusi `ALTER USER`/`ALTER ROLE` langsung ke
+   **Reset Password** bila perlu disimpan.
+5. Tombol **Reset Password** mengeksekusi `ALTER USER`/`ALTER ROLE` langsung ke
    server. Password baru hanya terlihat di form saat diketik/di-generate —
    setelah disimpan, password **tidak bisa dilihat atau disalin lagi** dari
    aplikasi. Salin dulu sebelum menyimpan bila perlu dipasang di `.env` aplikasi.
+
+Di detail koneksi, daftar **Database di server** ditampilkan sebagai chip untuk
+koneksi yang sedang dipilih. Tombol **↻** memuat ulang daftar tersebut (mis.
+setelah membuat database baru di server).
 
 Keamanan penyimpanan:
 
@@ -175,7 +179,7 @@ Keamanan penyimpanan:
   **menolak menyimpan password** (tidak jatuh ke penyimpanan base64).
 - Password akun yang tersimpan tidak memiliki jalur baca sama sekali. Tombol
   **Salin** hanya menyalin isi form sebelum disimpan, bukan password tersimpan.
-  Untuk mengganti, gunakan **Ganti password**.
+  Untuk mengganti, gunakan **Reset Password**.
 - Backup konfigurasi tetap memuat ciphertext; saat di-restore di mesin lain
   password perlu diisi ulang karena kunci terikat ke keyring mesin asal.
 
