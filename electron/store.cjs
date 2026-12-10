@@ -17,7 +17,7 @@ const MAX_BACKUPS = 20;
 class Store {
   constructor(file) {
     this.file = file;
-    this.data = { projects: [], commands: [] };
+    this.data = { projects: [], commands: [], databases: [], dbAccounts: [] };
     this.load();
   }
 
@@ -32,6 +32,8 @@ class Store {
       this.data = {
         projects: Array.isArray(parsed.projects) ? parsed.projects : [],
         commands: Array.isArray(parsed.commands) ? parsed.commands : [],
+        databases: Array.isArray(parsed.databases) ? parsed.databases : [],
+        dbAccounts: Array.isArray(parsed.dbAccounts) ? parsed.dbAccounts : [],
       };
     } catch {
       const recovered = this.loadLatestBackup();
@@ -40,7 +42,7 @@ class Store {
         this.write();
         console.log('[store] config rusak, dipulihkan dari backup terbaru');
       } else {
-        this.data = { projects: [], commands: [] };
+        this.data = { projects: [], commands: [], databases: [], dbAccounts: [] };
         this.write();
       }
     }
@@ -120,6 +122,10 @@ class Store {
           return {
             projects: parsed.projects,
             commands: Array.isArray(parsed.commands) ? parsed.commands : [],
+            databases: Array.isArray(parsed.databases) ? parsed.databases : [],
+            dbAccounts: Array.isArray(parsed.dbAccounts)
+              ? parsed.dbAccounts
+              : [],
           };
         }
       } catch {
@@ -279,10 +285,152 @@ class Store {
     return true;
   }
 
+  // ------------------------------------------------------------- database
+
+  getDatabase(id) {
+    return this.data.databases.find((db) => db.id === id) || null;
+  }
+
+  addDatabase(data) {
+    const database = {
+      id: randomUUID(),
+      name: String(data.name || '').trim(),
+      engine: data.engine === 'postgres' ? 'postgres' : 'mysql',
+      versionLabel: data.versionLabel ? String(data.versionLabel).trim() : '',
+      mode: data.mode === 'direct' ? 'direct' : 'ssh',
+      host: String(data.host || '').trim(),
+      port: data.port ? Number(data.port) : null,
+      sshHost: String(data.sshHost || '').trim(),
+      sshPort: data.sshPort ? Number(data.sshPort) : null,
+      sshUser: String(data.sshUser || '').trim(),
+      clientPath: data.clientPath ? String(data.clientPath).trim() : '',
+      adminUser: String(data.adminUser || '').trim(),
+      adminPassword: data.adminPassword ? String(data.adminPassword) : '',
+      createdAt: new Date().toISOString(),
+    };
+    this.data.databases.push(database);
+    this.save();
+    return database;
+  }
+
+  updateDatabase(id, patch) {
+    const database = this.getDatabase(id);
+    if (!database) return null;
+
+    for (const key of [
+      'name',
+      'versionLabel',
+      'host',
+      'sshHost',
+      'sshUser',
+      'clientPath',
+      'adminUser',
+    ]) {
+      if (patch[key] != null) database[key] = String(patch[key]).trim();
+    }
+    if (patch.engine != null) {
+      database.engine = patch.engine === 'postgres' ? 'postgres' : 'mysql';
+    }
+    if (patch.mode != null) {
+      database.mode = patch.mode === 'direct' ? 'direct' : 'ssh';
+    }
+    if (patch.port !== undefined) {
+      database.port = patch.port ? Number(patch.port) : null;
+    }
+    if (patch.sshPort !== undefined) {
+      database.sshPort = patch.sshPort ? Number(patch.sshPort) : null;
+    }
+    if (patch.adminPassword != null) {
+      database.adminPassword = String(patch.adminPassword);
+    }
+
+    this.save();
+    return database;
+  }
+
+  deleteDatabase(id) {
+    const idx = this.data.databases.findIndex((db) => db.id === id);
+    if (idx === -1) return false;
+    this.data.databases.splice(idx, 1);
+    this.data.dbAccounts = this.data.dbAccounts.filter(
+      (account) => account.connectionId !== id
+    );
+    this.save();
+    return true;
+  }
+
+  getDbAccounts(connectionId) {
+    return this.data.dbAccounts.filter(
+      (account) => account.connectionId === connectionId
+    );
+  }
+
+  findDbAccount(id) {
+    return this.data.dbAccounts.find((account) => account.id === id) || null;
+  }
+
+  addDbAccount(data) {
+    const account = {
+      id: randomUUID(),
+      connectionId: String(data.connectionId || ''),
+      username: String(data.username || '').trim(),
+      host: data.host ? String(data.host).trim() : null,
+      passwordEnc: data.passwordEnc ? String(data.passwordEnc) : '',
+      privileges: Array.isArray(data.privileges) ? data.privileges : [],
+      projectIds: Array.isArray(data.projectIds) ? data.projectIds : [],
+      note: data.note ? String(data.note) : '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    this.data.dbAccounts.push(account);
+    this.save();
+    return account;
+  }
+
+  updateDbAccount(id, patch) {
+    const account = this.findDbAccount(id);
+    if (!account) return null;
+
+    if (patch.username != null) account.username = String(patch.username).trim();
+    if (patch.host !== undefined) {
+      account.host = patch.host ? String(patch.host).trim() : null;
+    }
+    if (patch.passwordEnc != null) {
+      account.passwordEnc = String(patch.passwordEnc);
+    }
+    if (patch.privileges !== undefined) {
+      account.privileges = Array.isArray(patch.privileges)
+        ? patch.privileges
+        : [];
+    }
+    if (patch.projectIds !== undefined) {
+      account.projectIds = Array.isArray(patch.projectIds)
+        ? patch.projectIds
+        : [];
+    }
+    if (patch.note !== undefined) {
+      account.note = patch.note ? String(patch.note) : '';
+    }
+    account.updatedAt = new Date().toISOString();
+
+    this.save();
+    return account;
+  }
+
+  deleteDbAccount(id) {
+    const idx = this.data.dbAccounts.findIndex((account) => account.id === id);
+    if (idx === -1) return false;
+    this.data.dbAccounts.splice(idx, 1);
+    this.save();
+    return true;
+  }
+
   replaceData(parsed) {
     this.data = {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       commands: Array.isArray(parsed.commands) ? parsed.commands : [],
+      databases: Array.isArray(parsed.databases) ? parsed.databases : [],
+      dbAccounts: Array.isArray(parsed.dbAccounts) ? parsed.dbAccounts : [],
     };
     this.save();
     return this.data;

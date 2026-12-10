@@ -42,7 +42,9 @@
     }
   },
   "dependencies": {
+    "mysql2": "^3.26.5",
     "node-pty": "^1.1.0",
+    "pg": "^8.23.1",
     "socket.io-client": "^4.8.4"
   }
 }

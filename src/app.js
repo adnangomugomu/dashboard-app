@@ -3,10 +3,11 @@
 const bridge = window.api;
 
 const state = {
-  data: { projects: [], commands: [] },
+  data: { projects: [], commands: [], databases: [], dbAccounts: [] },
   view: 'home',
   projectId: null,
   serviceId: null,
+  dbConnectionId: null,
   statuses: {}, // id -> { status, pid }
   logs: {}, // id -> string
 };
@@ -500,6 +501,7 @@ function renderServices() {
     monitorView.hidden = true;
     databaseView.hidden = false;
     logPanel.hidden = true;
+    renderDatabase();
     return;
   }
 
@@ -1621,11 +1623,792 @@ function renderMonitor() {
   updateMonitorUi();
 }
 
+// ------------------------------------------------------------- database
+
+const DB_LEVEL_LABELS = {
+  all: 'semua akses',
+  readwrite: 'baca/tulis',
+  readonly: 'baca',
+  custom: 'custom',
+};
+
+function dbConnections() {
+  return state.data.databases || [];
+}
+
+function dbAccounts() {
+  return state.data.dbAccounts || [];
+}
+
+function currentDbConnection() {
+  return dbConnections().find((item) => item.id === state.dbConnectionId) || null;
+}
+
+function dbAccountsFor(connectionId) {
+  return dbAccounts().filter((item) => item.connectionId === connectionId);
+}
+
+function dbEngineLabel(connection) {
+  return connection.engine === 'postgres' ? 'PostgreSQL' : 'MySQL';
+}
+
+function dbConnectionMeta(connection) {
+  const target =
+    connection.mode === 'ssh'
+      ? `SSH ${connection.sshUser || '?'}@${connection.sshHost || '?'}`
+      : `${connection.host || 'localhost'}:${connection.port || ''}`;
+  const bits = [dbEngineLabel(connection)];
+  if (connection.versionLabel) bits.push(connection.versionLabel);
+  bits.push(target);
+  return bits.join(' · ');
+}
+
+function renderDatabase() {
+  const connections = dbConnections();
+  if (
+    state.dbConnectionId &&
+    !connections.some((item) => item.id === state.dbConnectionId)
+  ) {
+    state.dbConnectionId = null;
+  }
+  if (!state.dbConnectionId && connections.length > 0) {
+    state.dbConnectionId = connections[0].id;
+  }
+
+  const list = $('dbConnectionList');
+  list.textContent = '';
+
+  if (connections.length === 0) {
+    list.append(
+      el(
+        'p',
+        'db-connections-empty',
+        'Belum ada koneksi. Klik "+ Koneksi" untuk menambahkan.'
+      )
+    );
+  }
+
+  for (const connection of connections) {
+    list.append(buildDbConnectionCard(connection));
+  }
+
+  const current = currentDbConnection();
+  $('dbDetailEmpty').hidden = Boolean(current);
+  $('dbDetail').hidden = !current;
+  if (!current) return;
+
+  $('dbConnName').textContent = current.name || '(tanpa nama)';
+  $('dbConnMeta').textContent = dbConnectionMeta(current);
+  renderDbAccounts(current);
+}
+
+function buildDbConnectionCard(connection) {
+  const accounts = dbAccountsFor(connection.id);
+  const card = el(
+    'button',
+    `db-connection${connection.id === state.dbConnectionId ? ' active' : ''}`
+  );
+  card.type = 'button';
+
+  const icon = el(
+    'span',
+    'db-conn-icon',
+    connection.engine === 'postgres' ? '🐘' : '🐬'
+  );
+  const body = el('span', 'db-conn-body');
+  body.append(
+    el('strong', null, connection.name || '(tanpa nama)'),
+    el('small', null, dbConnectionMeta(connection))
+  );
+  const badge = el('span', 'badge', String(accounts.length));
+
+  card.append(icon, body, badge);
+  card.addEventListener('click', () => {
+    state.dbConnectionId = connection.id;
+    renderDatabase();
+  });
+  return card;
+}
+
+function renderDbAccounts(connection) {
+  const container = $('dbAccountList');
+  const empty = $('dbAccountEmpty');
+  container.textContent = '';
+
+  const accounts = dbAccountsFor(connection.id);
+  empty.hidden = accounts.length > 0;
+
+  for (const account of accounts) {
+    container.append(buildDbAccountCard(account, connection));
+  }
+}
+
+function buildDbAccountCard(account, connection) {
+  const card = el('article', 'db-account');
+
+  const head = el('div', 'db-account-head');
+  const title = el('div', 'db-account-name');
+  title.append(el('strong', null, account.username || '(tanpa nama)'));
+  if (connection.engine === 'mysql' && account.host) {
+    title.append(el('span', 'muted', `@${account.host}`));
+  }
+  head.append(title);
+
+  const actions = el('div', 'db-account-actions');
+  if (account.hasPassword) {
+    const copyBtn = el('button', 'btn tiny', 'Salin');
+    copyBtn.type = 'button';
+    copyBtn.title = 'Salin password ke clipboard';
+    copyBtn.addEventListener('click', () => copyDbPassword(account));
+    actions.append(copyBtn);
+  }
+
+  const passBtn = el(
+    'button',
+    'btn tiny',
+    account.hasPassword ? 'Ganti password' : 'Set password'
+  );
+  passBtn.type = 'button';
+  passBtn.addEventListener('click', () => openDbPasswordModal(account));
+  actions.append(passBtn);
+
+  const editBtn = el('button', 'btn tiny', 'Edit');
+  editBtn.type = 'button';
+  editBtn.addEventListener('click', () => openDbAccountModal(account));
+  actions.append(editBtn);
+
+  const deleteBtn = el('button', 'btn tiny danger', 'Hapus');
+  deleteBtn.type = 'button';
+  deleteBtn.addEventListener('click', () => deleteDbAccount(account));
+  actions.append(deleteBtn);
+
+  head.append(actions);
+  card.append(head);
+
+  const meta = el('div', 'db-account-meta');
+
+  const privileges = Array.isArray(account.privileges)
+    ? account.privileges
+    : [];
+  if (privileges.length > 0) {
+    const chips = el('div', 'db-chips');
+    for (const privilege of privileges) {
+      chips.append(
+        el(
+          'span',
+          'db-chip',
+          `${privilege.database} · ${
+            DB_LEVEL_LABELS[privilege.level] || privilege.level
+          }`
+        )
+      );
+    }
+    meta.append(chips);
+  } else {
+    meta.append(el('span', 'muted', 'Belum ada hak akses.'));
+  }
+
+  const projectNames = (account.projectIds || [])
+    .map((id) => {
+      const project = (state.data.projects || []).find((p) => p.id === id);
+      return project ? project.name : null;
+    })
+    .filter(Boolean);
+
+  if (projectNames.length > 0) {
+    meta.append(el('span', 'db-account-projects', `Dipakai: ${projectNames.join(', ')}`));
+  }
+
+  if (!account.hasPassword) {
+    meta.append(el('span', 'db-warn', 'Password belum tersimpan.'));
+  }
+
+  if (account.note) {
+    meta.append(el('span', 'db-account-note', account.note));
+  }
+
+  card.append(meta);
+  return card;
+}
+
+async function copyDbPassword(account) {
+  try {
+    const result = await bridge.revealDbPassword(account.id);
+    const password = result && result.password;
+    if (!password) {
+      toast('Password tidak tersimpan untuk akun ini.', 'error');
+      return;
+    }
+    await navigator.clipboard.writeText(password);
+    toast('Password disalin ke clipboard.', 'success');
+  } catch (err) {
+    toast(err && err.message ? err.message : 'Gagal menyalin password.', 'error');
+  }
+}
+
+function makeSelect(options, value) {
+  const select = document.createElement('select');
+  for (const option of options) {
+    const node = document.createElement('option');
+    node.value = option.value;
+    node.textContent = option.label;
+    select.append(node);
+  }
+  if (value != null) select.value = value;
+  return select;
+}
+
+function makeTextarea(props = {}) {
+  const area = document.createElement('textarea');
+  Object.assign(area, props);
+  return area;
+}
+
+function makePasswordField(value = '', placeholder = '••••••••') {
+  const input = makeInput('password', {
+    value,
+    placeholder,
+    autocomplete: 'new-password',
+  });
+
+  const showBtn = el('button', 'btn tiny', 'Lihat');
+  showBtn.type = 'button';
+  showBtn.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    showBtn.textContent = show ? 'Sembunyikan' : 'Lihat';
+  });
+
+  const generateBtn = el('button', 'btn tiny', 'Generate');
+  generateBtn.type = 'button';
+  generateBtn.addEventListener('click', () => {
+    input.value = randomDbPassword();
+    input.type = 'text';
+    showBtn.textContent = 'Sembunyikan';
+  });
+
+  const row = el('div', 'input-row');
+  row.append(input, generateBtn, showBtn);
+  return { input, row };
+}
+
+function randomDbPassword(length = 20) {
+  const chars =
+    'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*()-_=+';
+  const values = new Uint32Array(length);
+  crypto.getRandomValues(values);
+  let result = '';
+  for (let i = 0; i < length; i += 1) {
+    result += chars[values[i] % chars.length];
+  }
+  return result;
+}
+
+function makePrivilegeRow(row = {}) {
+  const wrap = el('div', 'db-priv-row');
+
+  const dbInput = makeInput('text', {
+    placeholder: 'nama_database',
+    value: row.database || '',
+  });
+
+  const level = makeSelect(
+    [
+      { value: 'all', label: 'Semua akses' },
+      { value: 'readwrite', label: 'Baca/tulis' },
+      { value: 'readonly', label: 'Hanya baca' },
+      { value: 'custom', label: 'Custom…' },
+    ],
+    row.level || 'all'
+  );
+
+  const custom = makeInput('text', {
+    placeholder: 'Contoh: SELECT, INSERT, UPDATE',
+    value: row.custom || '',
+  });
+  custom.hidden = (row.level || 'all') !== 'custom';
+  level.addEventListener('change', () => {
+    custom.hidden = level.value !== 'custom';
+    if (!custom.hidden) custom.focus();
+  });
+
+  const removeBtn = el('button', 'btn tiny danger', '✕');
+  removeBtn.type = 'button';
+  removeBtn.title = 'Hapus hak akses';
+  removeBtn.addEventListener('click', () => wrap.remove());
+
+  const main = el('div', 'db-priv-main');
+  main.append(dbInput, level, removeBtn);
+  wrap.append(main, custom);
+
+  wrap.read = () => ({
+    database: dbInput.value.trim(),
+    level: level.value,
+    custom: custom.value.trim(),
+  });
+
+  return wrap;
+}
+
+function makeProjectPicker(selectedIds) {
+  const wrap = el('div', 'db-project-grid');
+  const projects = state.data.projects || [];
+  const boxes = [];
+
+  if (projects.length === 0) {
+    wrap.append(el('p', 'muted', 'Belum ada projek.'));
+    return { wrap, read: () => [] };
+  }
+
+  for (const project of projects) {
+    const label = el('label', 'db-project-item');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = project.id;
+    input.checked = (selectedIds || []).includes(project.id);
+    label.append(input, el('span', null, project.name));
+    wrap.append(label);
+    boxes.push(input);
+  }
+
+  return {
+    wrap,
+    read: () => boxes.filter((box) => box.checked).map((box) => box.value),
+  };
+}
+
+function openDbConnectionModal(connection) {
+  const isEdit = Boolean(connection);
+
+  const nameInput = makeInput('text', {
+    placeholder: 'Contoh: MySQL 8 Produksi',
+    value: isEdit ? connection.name : '',
+    required: true,
+  });
+
+  const engineSelect = makeSelect(
+    [
+      { value: 'mysql', label: 'MySQL / MariaDB' },
+      { value: 'postgres', label: 'PostgreSQL' },
+    ],
+    isEdit ? connection.engine : 'mysql'
+  );
+
+  const versionInput = makeInput('text', {
+    placeholder: 'Contoh: 5.7 / 8.0 / 16',
+    value: isEdit ? connection.versionLabel : '',
+  });
+
+  const modeSelect = makeSelect(
+    [
+      { value: 'ssh', label: 'Lewat SSH (client di server)' },
+      { value: 'direct', label: 'Langsung host:port (driver lokal)' },
+    ],
+    isEdit ? connection.mode : 'ssh'
+  );
+
+  const hostInput = makeInput('text', {
+    placeholder: '127.0.0.1',
+    value: isEdit ? connection.host : '127.0.0.1',
+  });
+
+  const portInput = makeInput('number', {
+    placeholder: '3306',
+    value: isEdit && connection.port ? connection.port : '',
+  });
+
+  const sshHostInput = makeInput('text', {
+    placeholder: 'server.example.com',
+    value: isEdit ? connection.sshHost : '',
+  });
+  const sshPortInput = makeInput('number', {
+    placeholder: '22',
+    value: isEdit && connection.sshPort ? connection.sshPort : 22,
+  });
+  const sshUserInput = makeInput('text', {
+    placeholder: 'root',
+    value: isEdit ? connection.sshUser : '',
+  });
+  const clientPathInput = makeInput('text', {
+    placeholder: 'mysql / psql (kosongkan untuk default)',
+    value: isEdit ? connection.clientPath : '',
+  });
+
+  const adminUserInput = makeInput('text', {
+    placeholder: 'root',
+    value: isEdit ? connection.adminUser : '',
+  });
+
+  const password = makePasswordField(
+    '',
+    isEdit ? 'Kosongkan jika tidak diubah' : '••••••••'
+  );
+
+  const sshGroup = el('div', 'db-form-group');
+  sshGroup.append(
+    makeField('SSH host', sshHostInput),
+    makeField('SSH port', sshPortInput),
+    makeField('SSH user', sshUserInput),
+    makeField('Path client di server', clientPathInput, 'Opsional, mis. /usr/bin/mysql')
+  );
+
+  const updateVisibility = () => {
+    sshGroup.hidden = modeSelect.value !== 'ssh';
+    if (!portInput.value) {
+      portInput.placeholder = engineSelect.value === 'postgres' ? '5432' : '3306';
+    }
+  };
+  modeSelect.addEventListener('change', updateVisibility);
+  engineSelect.addEventListener('change', updateVisibility);
+  updateVisibility();
+
+  const collect = () => ({
+    name: nameInput.value.trim(),
+    engine: engineSelect.value,
+    versionLabel: versionInput.value.trim(),
+    mode: modeSelect.value,
+    host: hostInput.value.trim(),
+    port: portInput.value ? Number(portInput.value) : null,
+    sshHost: sshHostInput.value.trim(),
+    sshPort: sshPortInput.value ? Number(sshPortInput.value) : null,
+    sshUser: sshUserInput.value.trim(),
+    clientPath: clientPathInput.value.trim(),
+    adminUser: adminUserInput.value.trim(),
+  });
+
+  const testBtn = el('button', 'btn ghost', 'Test koneksi');
+  testBtn.type = 'button';
+  testBtn.addEventListener('click', async () => {
+    testBtn.disabled = true;
+    testBtn.textContent = 'Menguji…';
+    try {
+      const result = await bridge.testDatabase({
+        id: isEdit ? connection.id : null,
+        password: password.input.value,
+        connection: collect(),
+      });
+      toast(`Terhubung · ${result.version || 'OK'}`, 'success');
+    } catch (err) {
+      toast(
+        err && err.message ? err.message : 'Gagal terhubung ke database.',
+        'error'
+      );
+    } finally {
+      testBtn.disabled = false;
+      testBtn.textContent = 'Test koneksi';
+    }
+  });
+
+  const testRow = el('div', 'db-test-row');
+  testRow.append(
+    testBtn,
+    el('span', 'muted', 'Uji kredensial admin sebelum menyimpan.')
+  );
+
+  const form = el('form', 'modal-form');
+  form.append(
+    makeField('Nama koneksi', nameInput),
+    makeField('Jenis database', engineSelect),
+    makeField('Label versi', versionInput, 'Opsional, hanya untuk catatan.'),
+    makeField('Mode koneksi', modeSelect),
+    makeField('Host database', hostInput, 'Dari sudut pandang server (mode SSH) atau mesin ini.'),
+    makeField('Port database', portInput),
+    sshGroup,
+    makeField('User admin', adminUserInput),
+    makeField(
+      'Password admin',
+      password.row,
+      isEdit
+        ? 'Kosongkan jika tidak ingin mengubah password admin.'
+        : 'Dipakai untuk membuat akun dan mengatur hak akses.'
+    ),
+    testRow
+  );
+
+  mountModal(form, {
+    title: isEdit ? 'Edit koneksi database' : 'Tambah koneksi database',
+    subtitle: 'Simpan kredensial admin untuk mengelola akun database.',
+    submitLabel: isEdit ? 'Simpan perubahan' : 'Tambah koneksi',
+    onSubmit: async () => {
+      const data = collect();
+      if (!data.name) throw new Error('Nama koneksi wajib diisi.');
+      if (!data.adminUser) throw new Error('User admin wajib diisi.');
+      if (data.mode === 'ssh') {
+        if (!data.sshHost) throw new Error('SSH host wajib diisi.');
+        if (!data.sshUser) throw new Error('SSH user wajib diisi.');
+      } else if (!data.host) {
+        throw new Error('Host database wajib diisi.');
+      }
+
+      const saved = await bridge.saveDatabaseConnection({
+        id: isEdit ? connection.id : undefined,
+        ...data,
+        adminPassword: password.input.value,
+      });
+
+      state.dbConnectionId = saved.id;
+      await reload();
+      toast(isEdit ? 'Koneksi diperbarui.' : 'Koneksi ditambahkan.', 'success');
+      return true;
+    },
+  });
+}
+
+function openDbAccountModal(account) {
+  const connection = currentDbConnection();
+  if (!connection) {
+    toast('Pilih koneksi terlebih dahulu.', 'error');
+    return;
+  }
+  const isEdit = Boolean(account);
+
+  const usernameInput = makeInput('text', {
+    placeholder: 'user_aplikasi',
+    value: isEdit ? account.username : '',
+    disabled: isEdit,
+    required: true,
+  });
+
+  const hostInput = makeInput('text', {
+    placeholder: '%',
+    value: isEdit ? account.host || '%' : '%',
+    disabled: isEdit,
+  });
+
+  const password = makePasswordField(
+    '',
+    isEdit ? 'Kosongkan jika tidak diubah' : '••••••••'
+  );
+  const passwordHint = isEdit
+    ? 'Kosongkan jika password tidak diubah.'
+    : 'Wajib diisi untuk akun baru. Klik Generate untuk password acak.';
+
+  const privilegesWrap = el('div', 'db-priv-list');
+  const initialPrivileges =
+    isEdit && Array.isArray(account.privileges) && account.privileges.length > 0
+      ? account.privileges
+      : [{ database: '', level: 'all', custom: '' }];
+
+  for (const privilege of initialPrivileges) {
+    privilegesWrap.append(makePrivilegeRow(privilege));
+  }
+
+  const addPrivBtn = el('button', 'btn tiny', '+ Database');
+  addPrivBtn.type = 'button';
+  addPrivBtn.addEventListener('click', () => {
+    privilegesWrap.append(makePrivilegeRow({ database: '', level: 'all' }));
+  });
+
+  const projectPicker = makeProjectPicker(
+    isEdit ? account.projectIds || [] : []
+  );
+
+  const noteInput = makeTextarea({
+    placeholder: 'Catatan, mis. dipakai aplikasi apa dan di server mana.',
+    value: isEdit ? account.note || '' : '',
+  });
+  noteInput.rows = 3;
+
+  const form = el('form', 'modal-form');
+  if (connection.engine === 'mysql') {
+    form.append(
+      makeField('Username', usernameInput, isEdit ? 'Username tidak bisa diubah saat edit.' : ''),
+      makeField('Host akun', hostInput, 'Contoh: % (semua host), localhost, atau IP aplikasi.')
+    );
+  } else {
+    form.append(
+      makeField('Nama role', usernameInput, isEdit ? 'Role tidak bisa diubah saat edit.' : ''),
+      makeField('Password', password.row, passwordHint)
+    );
+  }
+
+  if (connection.engine === 'mysql') {
+    form.append(makeField('Password', password.row, passwordHint));
+  }
+
+  const privField = el('div', 'field');
+  privField.append(
+    el('span', null, 'Hak akses'),
+    privilegesWrap,
+    addPrivBtn
+  );
+
+  form.append(
+    privField,
+    makeField('Dipakai projek', projectPicker.wrap, 'Opsional. Membantu saat ganti password.'),
+    makeField('Catatan', noteInput)
+  );
+
+  mountModal(form, {
+    title: isEdit ? `Edit akun ${account.username}` : 'Tambah akun database',
+    subtitle: `${dbEngineLabel(connection)} · ${connection.name}`,
+    submitLabel: isEdit ? 'Simpan perubahan' : 'Buat akun',
+    onSubmit: async () => {
+      const username = usernameInput.value.trim();
+      if (!username) throw new Error('Username wajib diisi.');
+
+      const privileges = [...privilegesWrap.children]
+        .map((row) => (row.read ? row.read() : null))
+        .filter((row) => row && row.database);
+
+      const newDatabases = privileges.map((row) => row.database);
+      const revoked =
+        isEdit && Array.isArray(account.privileges)
+          ? account.privileges
+              .filter((row) => !newDatabases.includes(row.database))
+              .map((row) => ({ database: row.database }))
+          : [];
+
+      await bridge.saveDbAccount({
+        id: isEdit ? account.id : undefined,
+        connectionId: connection.id,
+        username,
+        host: hostInput.value.trim() || '%',
+        password: password.input.value,
+        privileges,
+        revoked,
+        projectIds: projectPicker.read(),
+        note: noteInput.value.trim(),
+      });
+
+      await reload();
+      toast(
+        isEdit ? 'Akun diperbarui.' : `Akun ${username} dibuat.`,
+        'success'
+      );
+      return true;
+    },
+  });
+}
+
+function openDbPasswordModal(account) {
+  const connection = currentDbConnection();
+  if (!connection) return;
+
+  const password = makePasswordField('', 'Password baru');
+  const form = el('form', 'modal-form');
+  form.append(
+    makeField(
+      `Password baru untuk ${account.username}`,
+      password.row,
+      'Password langsung diganti di server dan disimpan terenkripsi.'
+    )
+  );
+
+  mountModal(form, {
+    title: 'Ganti password database',
+    subtitle: `${dbEngineLabel(connection)} · ${connection.name}`,
+    submitLabel: 'Ganti password',
+    onSubmit: async () => {
+      const value = password.input.value;
+      if (!value) throw new Error('Password baru wajib diisi.');
+
+      await bridge.changeDbPassword(account.id, value);
+      await reload();
+      toast(
+        'Password diganti. Jangan lupa perbarui konfigurasi aplikasi terkait.',
+        'success'
+      );
+      return true;
+    },
+  });
+}
+
+async function syncCurrentDbAccounts() {
+  const connection = currentDbConnection();
+  if (!connection) return;
+
+  try {
+    const result = await bridge.syncDbAccounts(connection.id);
+    await reload();
+    toast(
+      `Sinkron selesai: ${result.total} akun di server, ${result.added} baru ditambahkan.`,
+      'success'
+    );
+  } catch (err) {
+    toast(
+      err && err.message ? err.message : 'Gagal sinkron akun.',
+      'error'
+    );
+  }
+}
+
+async function testCurrentDbConnection() {
+  const connection = currentDbConnection();
+  if (!connection) return;
+
+  try {
+    const result = await bridge.testDatabase({
+      id: connection.id,
+      connection,
+    });
+    toast(`Terhubung · ${result.version || 'OK'}`, 'success');
+  } catch (err) {
+    toast(
+      err && err.message ? err.message : 'Gagal terhubung ke database.',
+      'error'
+    );
+  }
+}
+
+async function deleteDbAccount(account) {
+  const label = account.host
+    ? `${account.username}@${account.host}`
+    : account.username;
+  const ok = window.confirm(
+    `Hapus akun "${label}"?\n\nAkun juga akan dihapus dari server database.`
+  );
+  if (!ok) return;
+
+  try {
+    await bridge.deleteDbAccount(account.id, { dropOnServer: true });
+    await reload();
+    toast('Akun dihapus dari aplikasi dan server.', 'success');
+  } catch (err) {
+    toast(err && err.message ? err.message : 'Gagal menghapus akun.', 'error');
+  }
+}
+
+async function deleteCurrentDbConnection() {
+  const connection = currentDbConnection();
+  if (!connection) return;
+
+  const ok = window.confirm(
+    `Hapus koneksi "${connection.name}"?\n\nSemua catatan akun pada koneksi ini juga dihapus dari aplikasi (akun di server tidak diubah).`
+  );
+  if (!ok) return;
+
+  try {
+    await bridge.deleteDatabaseConnection(connection.id);
+    state.dbConnectionId = null;
+    await reload();
+    toast('Koneksi dihapus.', 'success');
+  } catch (err) {
+    toast(err && err.message ? err.message : 'Gagal menghapus koneksi.', 'error');
+  }
+}
+
+
 function bindStatic() {
   $('brandHome').addEventListener('click', goHome);
   $('navCommands').addEventListener('click', openCommands);
   $('navMonitor').addEventListener('click', openMonitor);
   $('navDatabase').addEventListener('click', openDatabase);
+
+  $('addDbConnectionBtn').addEventListener('click', () =>
+    openDbConnectionModal()
+  );
+  $('dbTestBtn').addEventListener('click', testCurrentDbConnection);
+  $('dbSyncBtn').addEventListener('click', syncCurrentDbAccounts);
+  $('dbEditConnBtn').addEventListener('click', () => {
+    const connection = currentDbConnection();
+    if (connection) openDbConnectionModal(connection);
+  });
+  $('dbDeleteConnBtn').addEventListener('click', deleteCurrentDbConnection);
+  $('addDbAccountBtn').addEventListener('click', () => openDbAccountModal());
+  $('emptyAddDbAccountBtn').addEventListener('click', () =>
+    openDbAccountModal()
+  );
   $('homeAddProjectBtn').addEventListener('click', () => openProjectModal());
   $('backupBtn').addEventListener('click', backupConfig);
   $('restoreBtn').addEventListener('click', restoreConfig);

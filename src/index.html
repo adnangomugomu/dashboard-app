@@ -185,20 +185,51 @@
         <section id="databaseView" class="database-view" hidden>
           <div class="database-toolbar">
             <div>
-              <h2>Akun Database</h2>
-              <p>Kelola akun dan koneksi database yang dipakai projek.</p>
+              <h2>Manajemen Database</h2>
+              <p>Kelola koneksi, akun, dan hak akses database dari satu tempat.</p>
             </div>
-            <span class="badge">Segera hadir</span>
+            <button class="btn primary" id="addDbConnectionBtn" type="button">
+              + Koneksi
+            </button>
           </div>
-          <div class="database-body">
-            <div class="empty-state">
-              <div class="empty-orb"></div>
-              <h2>Belum ada akun database</h2>
-              <p>
-                Halaman ini disiapkan untuk manajemen akun database. Nanti kamu
-                bisa menambah, mengubah, dan menguji koneksi langsung dari sini.
-              </p>
-            </div>
+
+          <div class="db-layout">
+            <aside class="db-connections">
+              <div class="db-panel-head">
+                <span>Koneksi</span>
+              </div>
+              <div id="dbConnectionList" class="db-connection-list"></div>
+            </aside>
+
+            <section class="db-detail">
+              <div id="dbDetailEmpty" class="db-detail-empty">
+                <p>Pilih koneksi untuk melihat akun database.</p>
+              </div>
+
+              <div id="dbDetail" hidden>
+                <div class="db-detail-head">
+                  <div>
+                    <h3 id="dbConnName">—</h3>
+                    <p id="dbConnMeta" class="muted"></p>
+                  </div>
+                  <div class="db-detail-actions">
+                    <button class="btn tiny" id="dbTestBtn" type="button">Test</button>
+                    <button class="btn tiny" id="dbSyncBtn" type="button">Sinkron</button>
+                    <button class="btn tiny" id="dbEditConnBtn" type="button">Edit</button>
+                    <button class="btn tiny danger" id="dbDeleteConnBtn" type="button">Hapus</button>
+                    <button class="btn primary" id="addDbAccountBtn" type="button">+ Akun</button>
+                  </div>
+                </div>
+
+                <div id="dbAccountList" class="db-account-list"></div>
+                <div id="dbAccountEmpty" class="db-accounts-empty" hidden>
+                  <p>Belum ada akun tercatat untuk koneksi ini.</p>
+                  <button class="btn ghost" id="emptyAddDbAccountBtn" type="button">
+                    + Akun pertama
+                  </button>
+                </div>
+              </div>
+            </section>
           </div>
         </section>
 

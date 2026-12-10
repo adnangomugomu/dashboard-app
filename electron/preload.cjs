@@ -74,4 +74,18 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('service:log', (_event, payload) => callback(payload)),
   onStatus: (callback) =>
     ipcRenderer.on('service:status', (_event, payload) => callback(payload)),
+
+  testDatabase: (payload) => ipcRenderer.invoke('db:test', payload),
+  saveDatabaseConnection: (data) =>
+    ipcRenderer.invoke('db:connection:save', data),
+  deleteDatabaseConnection: (id) =>
+    ipcRenderer.invoke('db:connection:delete', id),
+  saveDbAccount: (data) => ipcRenderer.invoke('db:account:save', data),
+  changeDbPassword: (id, password) =>
+    ipcRenderer.invoke('db:account:password', id, password),
+  revealDbPassword: (id) => ipcRenderer.invoke('db:account:reveal', id),
+  deleteDbAccount: (id, options) =>
+    ipcRenderer.invoke('db:account:delete', id, options),
+  syncDbAccounts: (connectionId) =>
+    ipcRenderer.invoke('db:account:sync', connectionId),
 });

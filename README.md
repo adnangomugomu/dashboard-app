@@ -24,6 +24,10 @@ kamu dari satu layar. Tidak perlu lagi buka banyak tab terminal dan mengetik
   - **Monitoring Sistem** — `btop` berjalan otomatis saat aplikasi dibuka dan
     terus hidup sampai aplikasi ditutup. Terminal interaktif langsung di dalam
     aplikasi.
+  - **Manajemen Database** — simpan koneksi MySQL/MariaDB dan PostgreSQL (lewat
+    SSH atau langsung host:port), catat akun per koneksi, atur hak akses per
+    database, ganti password langsung ke server, sinkron akun dari server, dan
+    tautkan akun ke projek agar mudah dilacak.
 - **Halaman Beranda** — klik logo AdnanDev untuk kembali ke Beranda. Menampilkan
   total projek, total service, jumlah service berjalan, dan jumlah error.
 - **Ikon per service** — pilih ikon (globe, server, database, API, docker, dll)
@@ -133,6 +137,41 @@ Di menu **Command Linux** → **+ Tambah Command**:
 
 Sesuaikan `Pixel_7_API_34` dengan nama AVD kamu (`emulator -list-avds`).
 
+## Manajemen Database
+
+Menu **Manajemen Database** dipakai untuk mengelola akun database di banyak
+server. Alurnya:
+
+1. Klik **+ Koneksi**, pilih jenis database (MySQL/MariaDB atau PostgreSQL),
+   lalu pilih mode koneksi:
+   - **Lewat SSH** — aplikasi menjalankan client `mysql`/`psql` di server lewat
+     `ssh`. Butuh **SSH key** yang sudah aktif (mode `BatchMode`, tanpa prompt
+     password) dan client database terpasang di server.
+   - **Langsung host:port** — aplikasi terhubung memakai driver `mysql2` / `pg`.
+     Port database harus bisa diakses dari mesin ini.
+2. Isi **user admin** dan password admin. Password disimpan terenkripsi
+   (safeStorage/keyring OS), tidak pernah ditulis ke log.
+3. Klik **+ Akun** untuk membuat akun: username, host (MySQL), password
+   (bisa **Generate**), hak akses per database, dan projek yang memakainya.
+4. Tombol **Sinkron** mengimpor daftar user yang sudah ada di server (password
+   tidak ikut terbaca, jadi perlu di-set ulang dari aplikasi bila ingin
+   disimpan).
+5. Tombol **Ganti password** mengeksekusi `ALTER USER`/`ALTER ROLE` langsung ke
+   server, lalu menyimpan password baru secara terenkripsi. Tombol **Salin**
+   menyalin password ke clipboard.
+
+Catatan:
+
+- Setiap kali akun disimpan, hak akses di database yang bersangkutan dianggap
+  sumber kebenaran: grant lama dicabut lalu diterapkan ulang sesuai level yang
+  dipilih. Grant manual di luar aplikasi pada database itu bisa ikut tercabut.
+- Menghapus akun dari aplikasi juga menjalankan `DROP USER` / `DROP ROLE` di
+  server. Akun yang masih memiliki objek (mis. pemilik tabel di PostgreSQL)
+  akan ditolak server dan pesan errornya ditampilkan.
+- Backup konfigurasi menyimpan password dalam bentuk terenkripsi. Saat di-restore
+  di mesin lain, password perlu diisi ulang karena kunci enkripsi terikat ke
+  keyring OS mesin asal.
+
 ## Lokasi konfigurasi & backup
 
 Konfigurasi utama:
@@ -185,4 +224,12 @@ scripts/
   build.cjs           # build electron-builder dengan versi dari .env
 logo-line.webp        # file logo sumber
 PRD.md
+```
+
+File database:
+
+```
+electron/
+  db-manager.cjs      # eksekusi SQL MySQL/PostgreSQL (SSH atau driver)
+  db-crypto.cjs       # enkripsi password (safeStorage)
 ```

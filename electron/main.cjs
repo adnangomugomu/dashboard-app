@@ -21,6 +21,8 @@ const CommandRunner = require('./command-runner.cjs');
 const MonitorClient = require('./monitor-client.cjs');
 const PresenceClient = require('./presence-client.cjs');
 const serverConfig = require('./server-config.cjs');
+const DbManager = require('./db-manager.cjs');
+const dbCrypto = require('./db-crypto.cjs');
 
 app.setName('ADNANDEV-APP');
 
@@ -153,8 +155,27 @@ function createWindow() {
   });
 }
 
+function publicConnection(database) {
+  const { adminPassword, ...rest } = database;
+  return { ...rest, hasAdminPassword: Boolean(adminPassword) };
+}
+
+function publicAccount(account) {
+  const { passwordEnc, ...rest } = account;
+  return { ...rest, hasPassword: Boolean(passwordEnc) };
+}
+
+function publicData() {
+  const data = store.getData();
+  return {
+    ...data,
+    databases: (data.databases || []).map(publicConnection),
+    dbAccounts: (data.dbAccounts || []).map(publicAccount),
+  };
+}
+
 function registerIpc() {
-  ipcMain.handle('data:get', () => store.getData());
+  ipcMain.handle('data:get', () => publicData());
   ipcMain.handle('app:version', () => app.getVersion());
 
   ipcMain.handle('project:add', (_e, name) => store.addProject(name));
@@ -401,6 +422,197 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('command:status', () => runner.status());
+
+  // -------------------------------------------------- manajemen database
+
+  ipcMain.handle('db:test', async (_e, payload) => {
+    const data = payload || {};
+    const connection = data.connection || data;
+    const existing =
+      data.id && store ? store.getDatabase(data.id) : null;
+    const password = data.password
+      ? String(data.password)
+      : existing
+        ? dbCrypto.decrypt(existing.adminPassword)
+        : '';
+    return DbManager.test(connection, password);
+  });
+
+  ipcMain.handle('db:connection:save', (_e, data) => {
+    const input = data || {};
+    const existing = input.id ? store.getDatabase(input.id) : null;
+    const patch = { ...input };
+
+    if (patch.adminPassword) {
+      patch.adminPassword = dbCrypto.encrypt(patch.adminPassword);
+    } else if (existing) {
+      patch.adminPassword = existing.adminPassword;
+    } else {
+      patch.adminPassword = '';
+    }
+
+    const saved = existing
+      ? store.updateDatabase(existing.id, patch)
+      : store.addDatabase(patch);
+    if (!saved) throw new Error('Koneksi tidak ditemukan.');
+    return publicConnection(saved);
+  });
+
+  ipcMain.handle('db:connection:delete', (_e, id) => store.deleteDatabase(id));
+
+  ipcMain.handle('db:account:save', async (_e, data) => {
+    const input = data || {};
+    const existing = input.id ? store.findDbAccount(input.id) : null;
+    const connectionId = existing ? existing.connectionId : input.connectionId;
+    const connection = store.getDatabase(connectionId);
+    if (!connection) throw new Error('Koneksi database tidak ditemukan.');
+
+    const username = String(
+      existing ? existing.username : input.username
+    ).trim();
+    const host =
+      connection.engine === 'mysql'
+        ? String((existing ? existing.host : input.host) || '%').trim()
+        : null;
+    const account = { username, host };
+
+    const duplicate = store.data.dbAccounts.find(
+      (item) =>
+        item.connectionId === connection.id &&
+        item.username === account.username &&
+        (item.host || '') === (account.host || '') &&
+        (!existing || item.id !== existing.id)
+    );
+    if (duplicate) {
+      throw new Error(
+        `Akun ${username}${host ? `@${host}` : ''} sudah terdaftar di koneksi ini.`
+      );
+    }
+
+    const privileges = Array.isArray(input.privileges) ? input.privileges : [];
+    const revoked = Array.isArray(input.revoked) ? input.revoked : [];
+    const password = input.password ? String(input.password) : '';
+    const adminPassword = dbCrypto.decrypt(connection.adminPassword);
+
+    if (!existing) {
+      if (!password) {
+        throw new Error('Password akun wajib diisi untuk akun baru.');
+      }
+      await DbManager.createUser(
+        connection,
+        adminPassword,
+        account,
+        password
+      );
+    } else if (password) {
+      await DbManager.setPassword(
+        connection,
+        adminPassword,
+        account,
+        password
+      );
+    }
+
+    await DbManager.applyPrivileges(
+      connection,
+      adminPassword,
+      account,
+      privileges,
+      revoked
+    );
+
+    const patch = {
+      username: account.username,
+      host: account.host,
+      privileges: privileges.map((row) => ({
+        database: String((row && row.database) || '').trim(),
+        level: String((row && row.level) || 'all'),
+        custom: String((row && row.custom) || ''),
+      })),
+      projectIds: Array.isArray(input.projectIds) ? input.projectIds : [],
+      note: input.note ? String(input.note) : '',
+    };
+    if (password) patch.passwordEnc = dbCrypto.encrypt(password);
+
+    const saved = existing
+      ? store.updateDbAccount(existing.id, patch)
+      : store.addDbAccount({ connectionId: connection.id, ...patch });
+    return publicAccount(saved);
+  });
+
+  ipcMain.handle('db:account:password', async (_e, id, password) => {
+    const account = store.findDbAccount(id);
+    if (!account) throw new Error('Akun tidak ditemukan.');
+    const connection = store.getDatabase(account.connectionId);
+    if (!connection) throw new Error('Koneksi database tidak ditemukan.');
+
+    const value = String(password || '');
+    if (!value) throw new Error('Password baru wajib diisi.');
+
+    await DbManager.setPassword(
+      connection,
+      dbCrypto.decrypt(connection.adminPassword),
+      account,
+      value
+    );
+    store.updateDbAccount(id, { passwordEnc: dbCrypto.encrypt(value) });
+    return true;
+  });
+
+  ipcMain.handle('db:account:reveal', (_e, id) => {
+    const account = store.findDbAccount(id);
+    if (!account) throw new Error('Akun tidak ditemukan.');
+    return { password: dbCrypto.decrypt(account.passwordEnc) };
+  });
+
+  ipcMain.handle('db:account:delete', async (_e, id, options) => {
+    const account = store.findDbAccount(id);
+    if (!account) return false;
+
+    if (!options || options.dropOnServer !== false) {
+      const connection = store.getDatabase(account.connectionId);
+      if (connection) {
+        await DbManager.dropUser(
+          connection,
+          dbCrypto.decrypt(connection.adminPassword),
+          account
+        );
+      }
+    }
+    return store.deleteDbAccount(id);
+  });
+
+  ipcMain.handle('db:account:sync', async (_e, connectionId) => {
+    const connection = store.getDatabase(connectionId);
+    if (!connection) throw new Error('Koneksi database tidak ditemukan.');
+
+    const users = await DbManager.listUsers(
+      connection,
+      dbCrypto.decrypt(connection.adminPassword)
+    );
+
+    let added = 0;
+    for (const user of users) {
+      const exists = store.data.dbAccounts.some(
+        (item) =>
+          item.connectionId === connectionId &&
+          item.username === user.username &&
+          (item.host || '') === (user.host || '')
+      );
+      if (exists) continue;
+      store.addDbAccount({
+        connectionId,
+        username: user.username,
+        host: user.host,
+        privileges: [],
+        projectIds: [],
+        note: 'Disinkronkan dari server',
+      });
+      added += 1;
+    }
+
+    return { total: users.length, added };
+  });
 }
 
 // Hanya boleh satu instance. Saat app dibuka lagi, tampilkan window yang ada.
