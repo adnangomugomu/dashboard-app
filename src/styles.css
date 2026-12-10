@@ -211,6 +211,11 @@ button {
   border-radius: 10px;
   overflow: hidden;
   background: #0a0f15;
+  transition: box-shadow 0.18s ease;
+}
+
+.project-swipe:hover {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 
 .project-item {
@@ -221,7 +226,7 @@ button {
   gap: 8px;
   width: 100%;
   min-height: 48px;
-  padding: 11px 10px 11px 14px;
+  padding: 11px 12px 11px 14px;
   border-radius: 10px;
   border: 1px solid transparent;
   background: #0d131b;
@@ -230,7 +235,7 @@ button {
   text-align: left;
   touch-action: pan-y;
   user-select: none;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 
 .project-item.dragging {
@@ -239,6 +244,12 @@ button {
 
 .project-item:hover {
   background: #121a24;
+  border-color: #223247;
+}
+
+.project-item:focus-visible {
+  outline: 2px solid rgba(47, 214, 255, 0.65);
+  outline-offset: 2px;
 }
 
 .project-item.active {
@@ -289,65 +300,104 @@ button {
   padding: 1px 7px;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
+  transition: opacity 0.14s ease;
 }
 
+/* Aksi projek: tombol kaca kecil yang muncul saat baris di-hover/swipe. */
 .swipe-actions {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: 6px;
+  right: 6px;
+  bottom: 6px;
   z-index: 2;
-  width: 110px;
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  background: #0a0f15;
-  transform: translateX(100%);
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
   visibility: hidden;
-  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
-    visibility 0s linear 0.24s;
+  transform: translateX(10px);
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 0.2s;
 }
 
-.project-swipe.open .swipe-actions {
-  transform: translateX(0);
+.project-swipe:hover .swipe-actions,
+.project-swipe:focus-within .swipe-actions,
+.project-swipe.open .swipe-actions,
+.project-swipe.swiping .swipe-actions {
+  opacity: 1;
+  pointer-events: auto;
   visibility: visible;
-  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+  transform: translateX(0);
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
     visibility 0s linear 0s;
 }
 
-.project-swipe.swiping .swipe-actions {
-  visibility: visible;
-  transition: none;
+.project-swipe:hover .project-count,
+.project-swipe:focus-within .project-count,
+.project-swipe.open .project-count,
+.project-swipe.swiping .project-count {
+  opacity: 0;
 }
 
 .swipe-action {
-  flex: 1;
-  border: none;
-  border-radius: 8px;
-  color: #fff;
-  font-size: 19px;
-  line-height: 1;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cfe6f5;
   cursor: pointer;
-  transition: filter 0.15s, transform 0.1s;
+  backdrop-filter: blur(6px);
+  transition: background 0.15s ease, border-color 0.15s ease,
+    transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+.swipe-action .icon {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .swipe-action:hover {
-  filter: brightness(1.14);
+  transform: translateY(-1px);
 }
 
 .swipe-action:active {
   transform: scale(0.94);
 }
 
+.swipe-action:focus-visible {
+  outline: 2px solid rgba(47, 214, 255, 0.65);
+  outline-offset: 2px;
+}
+
 .swipe-action.edit {
-  background: linear-gradient(140deg, #35e2ff, #2f7bff);
-  color: #04121c;
+  color: #8fe6ff;
+  background: rgba(47, 214, 255, 0.12);
+  border-color: rgba(47, 214, 255, 0.32);
+}
+
+.swipe-action.edit:hover {
+  background: rgba(47, 214, 255, 0.22);
+  box-shadow: 0 4px 14px rgba(47, 214, 255, 0.22);
 }
 
 .swipe-action.delete {
-  background: linear-gradient(140deg, #ff6b78, #d92b3a);
+  color: #ffa1ab;
+  background: rgba(255, 92, 108, 0.12);
+  border-color: rgba(255, 92, 108, 0.3);
+}
+
+.swipe-action.delete:hover {
+  background: rgba(255, 92, 108, 0.22);
+  box-shadow: 0 4px 14px rgba(255, 92, 108, 0.2);
 }
 
 .sidebar-foot {

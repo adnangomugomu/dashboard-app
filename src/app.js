@@ -96,6 +96,26 @@ function el(tag, className, text) {
   return node;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const ICON_PATHS = {
+  edit: 'M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3Z M13.5 6.5l3 3',
+  trash:
+    'M4 7h16 M9 7V5h6v2 M6.5 7l.8 12h9.4l.8-12 M10 11v5 M14 11v5',
+};
+
+/** Ikon garis (stroke) supaya tampilannya konsisten, tidak bergantung emoji. */
+function icon(name, className = 'icon') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', className);
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', ICON_PATHS[name] || '');
+  svg.append(path);
+  return svg;
+}
+
 function statusOf(id) {
   return (state.statuses[id] && state.statuses[id].status) || 'stopped';
 }
@@ -193,7 +213,7 @@ function revealProjectActions(wrapper, item, id) {
   });
   wrapper.classList.add('open');
   const panel = wrapper.querySelector('.swipe-actions');
-  if (panel) panel.style.transform = 'translateX(0px)';
+  if (panel) panel.style.transform = '';
   openSwipeId = id;
 }
 
@@ -381,20 +401,22 @@ function renderProjects() {
 
     const actions = el('div', 'swipe-actions');
 
-    const editBtn = el('button', 'swipe-action edit', '✎');
+    const editBtn = el('button', 'swipe-action edit');
     editBtn.type = 'button';
     editBtn.title = 'Ubah projek';
     editBtn.setAttribute('aria-label', 'Ubah projek');
+    editBtn.append(icon('edit'));
     editBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       closeAllSwipes();
       openProjectModal(project);
     });
 
-    const delBtn = el('button', 'swipe-action delete', '🗑');
+    const delBtn = el('button', 'swipe-action delete');
     delBtn.type = 'button';
     delBtn.title = 'Hapus projek';
     delBtn.setAttribute('aria-label', 'Hapus projek');
+    delBtn.append(icon('trash'));
     delBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       closeAllSwipes();
