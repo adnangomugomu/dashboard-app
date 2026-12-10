@@ -2347,13 +2347,9 @@ async function openDbAccountModal(account) {
     disabled: isEdit,
   });
 
-  const password = makePasswordField(
-    '',
-    isEdit ? 'Kosongkan jika tidak diubah' : '••••••••'
-  );
-  const passwordHint = isEdit
-    ? 'Kosongkan jika password tidak diubah. Password lama tidak bisa dilihat/disalin.'
-    : 'Wajib diisi. Klik Generate, lalu salin sebelum menyimpan — setelah tersimpan password tidak bisa dilihat lagi.';
+  const password = makePasswordField('', '••••••••');
+  const passwordHint =
+    'Wajib diisi. Klik Generate, lalu salin sebelum menyimpan — setelah tersimpan password tidak bisa dilihat lagi.';
 
   const privilegesWrap = el('div', 'db-priv-list');
   const localPrivileges =
@@ -2406,13 +2402,22 @@ async function openDbAccountModal(account) {
   if (connection.engine === 'mysql') {
     form.append(
       makeField('Username', usernameInput, isEdit ? 'Username tidak bisa diubah saat edit.' : ''),
-      makeField('Host akun', hostInput, 'Contoh: % (semua host), localhost, atau IP aplikasi.'),
-      makeField('Password', password.row, passwordHint, 'form-span')
+      makeField('Host akun', hostInput, 'Contoh: % (semua host), localhost, atau IP aplikasi.')
     );
   } else {
     form.append(
-      makeField('Nama role', usernameInput, isEdit ? 'Role tidak bisa diubah saat edit.' : ''),
-      makeField('Password', password.row, passwordHint)
+      makeField('Nama role', usernameInput, isEdit ? 'Role tidak bisa diubah saat edit.' : '')
+    );
+  }
+
+  if (!isEdit) {
+    form.append(
+      makeField(
+        'Password',
+        password.row,
+        passwordHint,
+        connection.engine === 'mysql' ? 'form-span' : undefined
+      )
     );
   }
 
@@ -2457,7 +2462,7 @@ async function openDbAccountModal(account) {
         connectionId: connection.id,
         username,
         host: hostInput.value.trim() || '%',
-        password: password.input.value,
+        password: isEdit ? '' : password.input.value,
         privileges,
         revoked,
         note: noteInput.value.trim(),
