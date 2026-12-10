@@ -729,46 +729,83 @@ function parseMysqlGrants(lines) {
   return [...entries.values()];
 }
 
-function isPgTrue(value) {
-  const text = String(value).toLowerCase();
-  return text === 't' || text === 'true';
+/**
+ * Ambil grant PostgreSQL yang diberikan eksplisit kepada role.
+ *
+ * `has_database_privilege()` / `has_table_privilege()` tidak dipakai karena
+ * ikut menghitung privilege turunan: PostgreSQL memberi CONNECT dan TEMPORARY
+ * kepada PUBLIC di setiap database, sehingga semua role terlihat punya akses
+ * ke semua database. Di sini ACL dibaca langsung lewat `aclexplode()` dan
+ * hanya baris dengan grantee = role itu sendiri yang diambil; PUBLIC
+ * (grantee 0) dan privilege warisan role lain sengaja diabaikan.
+ */
+const PG_PRIVILEGES_SQL = `
+SELECT 'database' AS scope, r.rolname, a.privilege_type
+FROM pg_database d
+CROSS JOIN LATERAL aclexplode(
+  coalesce(d.datacl, acldefault('d', d.datdba))
+) a
+JOIN pg_roles r ON r.oid = a.grantee
+WHERE d.datname = current_database()
+  AND r.rolcanlogin
+  AND a.grantee <> 0
+UNION ALL
+SELECT 'table' AS scope, r.rolname, a.privilege_type
+FROM pg_roles r
+JOIN pg_class c
+  ON c.relkind IN ('r', 'p', 'v', 'm', 'f')
+JOIN pg_namespace n
+  ON n.oid = c.relnamespace
+ AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+CROSS JOIN LATERAL aclexplode(
+  coalesce(c.relacl, acldefault('r', c.relowner))
+) a
+WHERE r.rolcanlogin
+  AND a.grantee = r.oid
+`;
+
+/** Urutan tampilan privilege PostgreSQL; nama PostgreSQL -> label pendek. */
+const PG_PRIVILEGE_LABELS = {
+  CONNECT: 'CONNECT',
+  TEMPORARY: 'TEMP',
+  CREATE: 'CREATE',
+  USAGE: 'USAGE',
+  SELECT: 'SELECT',
+  INSERT: 'INSERT',
+  UPDATE: 'UPDATE',
+  DELETE: 'DELETE',
+  TRUNCATE: 'TRUNCATE',
+  REFERENCES: 'REFERENCES',
+  TRIGGER: 'TRIGGER',
+};
+
+const PG_PRIVILEGE_ORDER = [
+  'CONNECT',
+  'CREATE',
+  'TEMP',
+  'USAGE',
+  'SELECT',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'TRUNCATE',
+  'REFERENCES',
+  'TRIGGER',
+];
+
+function pgPrivilegeLabel(value) {
+  const privilege = String(value || '').toUpperCase();
+  if (!privilege) return null;
+  return PG_PRIVILEGE_LABELS[privilege] || privilege;
 }
 
-const PG_PRIVILEGE_SQL = `
-SELECT r.rolname,
-  has_database_privilege(r.oid, current_database(), 'CONNECT') AS can_connect,
-  has_database_privilege(r.oid, current_database(), 'TEMP') AS can_temp,
-  EXISTS (
-    SELECT 1 FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
-      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
-      AND has_table_privilege(r.oid, c.oid, 'SELECT')
-  ) AS can_select,
-  EXISTS (
-    SELECT 1 FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
-      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
-      AND has_table_privilege(r.oid, c.oid, 'INSERT')
-  ) AS can_insert,
-  EXISTS (
-    SELECT 1 FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
-      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
-      AND has_table_privilege(r.oid, c.oid, 'UPDATE')
-  ) AS can_update,
-  EXISTS (
-    SELECT 1 FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
-      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
-      AND has_table_privilege(r.oid, c.oid, 'DELETE')
-  ) AS can_delete
-FROM pg_roles r
-WHERE r.rolcanlogin
-`;
+function sortPgPrivileges(list) {
+  return list.slice().sort((a, b) => {
+    const indexA = PG_PRIVILEGE_ORDER.indexOf(a);
+    const indexB = PG_PRIVILEGE_ORDER.indexOf(b);
+    return (indexA < 0 ? 99 : indexA) - (indexB < 0 ? 99 : indexB);
+  });
+}
 
 /**
  * Ambil hak akses aktual dari server untuk sekumpulan akun.
@@ -814,30 +851,40 @@ async function collectPrivileges(connection, adminPassword, accounts) {
   for (const database of databases) {
     let rows = [];
     try {
-      rows = await query(connection, adminPassword, PG_PRIVILEGE_SQL, {
+      rows = await query(connection, adminPassword, PG_PRIVILEGES_SQL, {
         database,
       });
-    } catch {
+    } catch (err) {
+      console.warn(
+        `[db] Gagal membaca hak akses di database "${database}": ${err.message || err}`
+      );
       continue;
     }
 
     for (const row of rows) {
-      const username = row[0];
+      const username = row[1];
       const key = `${username}\u0000`;
       if (keys.size > 0 && !keys.has(key)) continue;
 
-      const privileges = [];
-      if (isPgTrue(row[1])) privileges.push('CONNECT');
-      if (isPgTrue(row[2])) privileges.push('TEMP');
-      if (isPgTrue(row[3])) privileges.push('SELECT');
-      if (isPgTrue(row[4])) privileges.push('INSERT');
-      if (isPgTrue(row[5])) privileges.push('UPDATE');
-      if (isPgTrue(row[6])) privileges.push('DELETE');
-      if (privileges.length === 0) continue;
+      const privilege = pgPrivilegeLabel(row[2]);
+      if (!privilege) continue;
 
       const list = result.get(key) || [];
-      list.push({ database, table: null, privileges });
+      let entry = list.find((item) => item.database === database);
+      if (!entry) {
+        entry = { database, table: null, privileges: [] };
+        list.push(entry);
+      }
+      if (!entry.privileges.includes(privilege)) {
+        entry.privileges.push(privilege);
+      }
       result.set(key, list);
+    }
+  }
+
+  for (const list of result.values()) {
+    for (const entry of list) {
+      entry.privileges = sortPgPrivileges(entry.privileges);
     }
   }
 

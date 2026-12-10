@@ -1956,7 +1956,12 @@ function buildDbAccountCard(account, connection) {
   }
 
   if (serverPrivileges.length > 0) {
-    meta.append(el('span', 'db-account-sub', 'Akses di server'));
+    const serverLabel = el('span', 'db-account-sub', 'Akses di server');
+    if (connection.engine === 'postgres') {
+      serverLabel.title =
+        'Hanya grant eksplisit untuk akun ini. Hak default PUBLIC (CONNECT, TEMP) tidak dihitung.';
+    }
+    meta.append(serverLabel);
     const serverChips = el('div', 'db-chips');
     for (const entry of serverPrivileges) {
       const database =

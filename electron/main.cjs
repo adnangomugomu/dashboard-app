@@ -642,7 +642,10 @@ function registerIpc() {
         adminPassword,
         users
       );
-    } catch {
+    } catch (err) {
+      console.warn(
+        `[db] Hak akses server tidak terbaca: ${err.message || err}`
+      );
       /* daftar user tetap diimpor; akses bisa dicek ulang nanti */
     }
 
