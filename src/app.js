@@ -1697,7 +1697,7 @@ function renderDatabase() {
       el(
         'p',
         'db-connections-empty',
-        'Belum ada koneksi. Klik "+ Koneksi" untuk menambahkan.'
+        'Belum ada koneksi. Klik tombol + di kanan atas daftar untuk menambahkan.'
       )
     );
   }

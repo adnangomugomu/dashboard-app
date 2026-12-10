@@ -142,8 +142,8 @@ Sesuaikan `Pixel_7_API_34` dengan nama AVD kamu (`emulator -list-avds`).
 Menu **Manajemen Database** dipakai untuk mengelola akun database di banyak
 server. Alurnya:
 
-1. Klik **+ Koneksi**, pilih jenis database (MySQL/MariaDB atau PostgreSQL),
-   lalu pilih mode koneksi:
+1. Klik ikon **+** di panel **Koneksi** (kiri), pilih jenis database
+   (MySQL/MariaDB atau PostgreSQL), lalu pilih mode koneksi:
    - **Lewat SSH** — aplikasi menjalankan client `mysql`/`psql` di server lewat
      `ssh`. Butuh **SSH key** yang sudah aktif (mode `BatchMode`, tanpa prompt
      password) dan client database terpasang di server.

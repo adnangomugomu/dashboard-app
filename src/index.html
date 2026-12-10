@@ -198,9 +198,6 @@
                 <p>Kelola koneksi, akun, dan hak akses database dari satu tempat.</p>
               </div>
             </div>
-            <button class="btn primary" id="addDbConnectionBtn" type="button">
-              + Koneksi
-            </button>
           </div>
 
           <div id="dbSecurityWarning" class="db-security-warning" hidden></div>
@@ -209,6 +206,14 @@
             <aside class="db-connections">
               <div class="db-panel-head">
                 <span>Koneksi</span>
+                <button
+                  class="icon-btn"
+                  id="addDbConnectionBtn"
+                  type="button"
+                  title="Tambah koneksi database"
+                >
+                  +
+                </button>
               </div>
               <div id="dbConnectionList" class="db-connection-list"></div>
             </aside>
