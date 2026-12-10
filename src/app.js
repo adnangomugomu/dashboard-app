@@ -1896,6 +1896,36 @@ function renderDbAccounts(connection) {
   }
 }
 
+function buildServerPrivilegeChips(entries) {
+  const chips = el('div', 'db-chips');
+  for (const entry of entries) {
+    const database =
+      entry.database === '*'
+        ? 'semua database'
+        : `${entry.database}${entry.table ? `.${entry.table}` : ''}`;
+    let privileges = Array.isArray(entry.privileges)
+      ? entry.privileges
+      : [];
+    let detail = entry.detail;
+    // Data lama (sebelum ringkasan di backend) masih berisi puluhan privilege.
+    if (!detail && privileges.length >= 20) {
+      detail = privileges.join(', ');
+      privileges = ['ALL PRIVILEGES'];
+    }
+    const privilegeText = privileges
+      .map((privilege) => (privilege === 'ALL PRIVILEGES' ? 'semua' : privilege))
+      .join(', ');
+    const chip = el(
+      'span',
+      'db-chip db-chip-server',
+      `${database} · ${privilegeText}`
+    );
+    if (detail) chip.title = detail;
+    chips.append(chip);
+  }
+  return chips;
+}
+
 function buildDbAccountCard(account, connection) {
   const card = el('article', 'db-account');
 
@@ -1962,22 +1992,7 @@ function buildDbAccountCard(account, connection) {
         'Hanya grant eksplisit untuk akun ini. Hak default PUBLIC (CONNECT, TEMP) tidak dihitung.';
     }
     meta.append(serverLabel);
-    const serverChips = el('div', 'db-chips');
-    for (const entry of serverPrivileges) {
-      const database =
-        entry.database === '*'
-          ? 'semua database'
-          : `${entry.database}${entry.table ? `.${entry.table}` : ''}`;
-      const privilegeText = (entry.privileges || [])
-        .map((privilege) =>
-          privilege === 'ALL PRIVILEGES' ? 'semua' : privilege
-        )
-        .join(', ');
-      serverChips.append(
-        el('span', 'db-chip db-chip-server', `${database} · ${privilegeText}`)
-      );
-    }
-    meta.append(serverChips);
+    meta.append(buildServerPrivilegeChips(serverPrivileges));
   }
 
   if (!account.hasPassword) {
@@ -2341,13 +2356,35 @@ async function openDbAccountModal(account) {
     : 'Wajib diisi. Klik Generate, lalu salin sebelum menyimpan — setelah tersimpan password tidak bisa dilihat lagi.';
 
   const privilegesWrap = el('div', 'db-priv-list');
+  const localPrivileges =
+    isEdit && Array.isArray(account.privileges) ? account.privileges : [];
+  const serverPrivileges =
+    isEdit && Array.isArray(account.serverPrivileges)
+      ? account.serverPrivileges
+      : [];
   const initialPrivileges =
-    isEdit && Array.isArray(account.privileges) && account.privileges.length > 0
-      ? account.privileges
+    localPrivileges.length > 0
+      ? localPrivileges
       : [{ database: '', level: 'all', custom: '' }];
 
   for (const privilege of initialPrivileges) {
     privilegesWrap.append(makePrivilegeRow(privilege, databases));
+  }
+
+  const managedHint = el(
+    'p',
+    'db-priv-hint',
+    localPrivileges.length > 0
+      ? 'Baris di bawah adalah akses yang diatur aplikasi ini.'
+      : 'Akses akun ini belum diatur dari aplikasi. Tambahkan baris hanya jika ingin mengubahnya dari sini.'
+  );
+
+  const serverSummary = el('div', 'db-priv-server');
+  if (serverPrivileges.length > 0) {
+    serverSummary.append(
+      el('span', 'db-account-sub', 'Akses saat ini di server'),
+      buildServerPrivilegeChips(serverPrivileges)
+    );
   }
 
   const addPrivBtn = el('button', 'btn tiny', '+ Database');
@@ -2380,11 +2417,14 @@ async function openDbAccountModal(account) {
   }
 
   const privField = el('div', 'field form-span');
-  privField.append(
-    el('span', null, 'Hak akses'),
-    privilegesWrap,
-    addPrivBtn
-  );
+  privField.append(el('span', null, 'Hak akses'));
+  if (serverPrivileges.length > 0) {
+    privField.append(serverSummary);
+  }
+  if (isEdit) {
+    privField.append(managedHint);
+  }
+  privField.append(privilegesWrap, addPrivBtn);
 
   form.append(
     privField,

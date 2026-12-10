@@ -1541,6 +1541,8 @@ button {
   background: #0b131c;
   color: #9fb4cb;
   font-size: 11px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .db-account-sub {
@@ -1613,6 +1615,22 @@ button {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.db-priv-server {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #1d2a38;
+  border-radius: 10px;
+  background: #0a121b;
+}
+
+.db-priv-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-2);
 }
 
 .db-priv-row {

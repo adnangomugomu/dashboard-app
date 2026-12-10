@@ -684,6 +684,22 @@ async function applyPrivileges(
   }
 }
 
+/**
+ * MySQL 8 mengurai `ALL PRIVILEGES` menjadi puluhan nama privilege di SHOW
+ * GRANTS. Bila daftarnya sudah seluas itu, tampilkan sebagai satu ringkasan
+ * "semua" dan simpan daftar aslinya di `detail` untuk tooltip.
+ */
+const MYSQL_ALL_PRIVILEGE_LIMIT = 20;
+
+function collapseMysqlPrivileges(entry) {
+  if (entry.privileges.length < MYSQL_ALL_PRIVILEGE_LIMIT) return entry;
+  return {
+    ...entry,
+    privileges: ['ALL PRIVILEGES'],
+    detail: entry.privileges.join(', '),
+  };
+}
+
 /** Ubah baris SHOW GRANTS menjadi daftar akses per database. */
 function parseMysqlGrants(lines) {
   const entries = new Map();
@@ -726,7 +742,7 @@ function parseMysqlGrants(lines) {
     entries.set(key, entry);
   }
 
-  return [...entries.values()];
+  return [...entries.values()].map(collapseMysqlPrivileges);
 }
 
 /**
