@@ -10,8 +10,8 @@
     "start": "electron .",
     "dev": "electron .",
     "version:prepare": "node scripts/prepare-version.cjs",
-    "build": "npm run version:prepare && electron-builder --linux",
-    "build:appimage": "npm run version:prepare && electron-builder --linux AppImage"
+    "build": "node scripts/build.cjs",
+    "build:appimage": "node scripts/build.cjs AppImage"
   },
   "devDependencies": {
     "@xterm/addon-fit": "^0.11.0",

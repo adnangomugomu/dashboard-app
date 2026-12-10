@@ -94,12 +94,14 @@ chmod +x dist/ADNANDEV-APP-1.0.1.AppImage
 
 ### Mengatur versi major/minor
 
-Versi patch diurus otomatis. Kalau ingin menaikkan angka depan (major/minor),
-ubah `version` di `package.json`, contoh dari `1.0.1` menjadi `1.2.0`.
+Versi patch diurus otomatis. Versi build disimpan di `.env` (tidak dilacak git),
+jadi build tidak mengubah `package.json` maupun mengotori commit.
 
-Build berikutnya akan memakai `1.2.0` apa adanya, lalu build-build setelahnya
-otomatis menjadi `1.2.1`, `1.2.2`, dst. Versi build terakhir dicatat di
-`.last-build-version`, dan versi yang sedang berjalan tampil di sidebar aplikasi.
+Kalau ingin menaikkan angka depan (major/minor), ubah `APP_VERSION` di `.env`,
+contoh dari `1.0.1` menjadi `1.2.0`. Build berikutnya memakai `1.2.0` apa adanya,
+lalu build-build setelahnya otomatis menjadi `1.2.1`, `1.2.2`, dst. State build
+terakhir ada di `LAST_BUILD_VERSION` pada file yang sama. Versi yang sedang
+berjalan tampil di sidebar aplikasi.
 
 ## Cara pakai
 
@@ -179,7 +181,8 @@ assets/
   logo-original.png   # wordmark AdnanDev (dari logo asli)
   icon.png            # ikon aplikasi (huruf A dari logo)
 scripts/
-  prepare-version.cjs # auto-increment versi patch saat build
+  prepare-version.cjs # auto-increment versi patch (disimpan di .env)
+  build.cjs           # build electron-builder dengan versi dari .env
 logo-line.webp        # file logo sumber
 PRD.md
 ```
