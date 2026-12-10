@@ -67,6 +67,20 @@ button {
   height: 100vh;
 }
 
+/* Mode fokus: Manajemen Database tampil penuh tanpa sidebar/topbar. */
+#app.db-focus {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#app.db-focus .sidebar,
+#app.db-focus .topbar {
+  display: none;
+}
+
+#app.db-focus .database-view {
+  padding-top: 20px;
+}
+
 /* ============ SIDEBAR ============ */
 .sidebar {
   background: linear-gradient(180deg, #0c1118 0%, #090d13 100%);
@@ -1204,6 +1218,18 @@ button {
   gap: 12px;
 }
 
+.db-toolbar-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.db-toolbar-title .btn {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
 .database-toolbar h2 {
   margin: 0;
   font-size: 14px;
@@ -1340,6 +1366,14 @@ button {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 12px;
+}
+
+#dbDetail {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 

@@ -164,6 +164,7 @@ function renderNav() {
   $('navCommands').classList.toggle('active', state.view === 'commands');
   $('navMonitor').classList.toggle('active', state.view === 'monitor');
   $('navDatabase').classList.toggle('active', state.view === 'database');
+  $('app').classList.toggle('db-focus', state.view === 'database');
 }
 
 const SWIPE_WIDTH = 110;
@@ -2398,6 +2399,7 @@ function bindStatic() {
   $('addDbConnectionBtn').addEventListener('click', () =>
     openDbConnectionModal()
   );
+  $('dbBackBtn').addEventListener('click', goHome);
   $('dbTestBtn').addEventListener('click', testCurrentDbConnection);
   $('dbSyncBtn').addEventListener('click', syncCurrentDbAccounts);
   $('dbEditConnBtn').addEventListener('click', () => {
