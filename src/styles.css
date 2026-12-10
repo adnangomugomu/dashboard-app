@@ -1187,6 +1187,50 @@ button {
   height: 100%;
 }
 
+/* ============ DATABASE ============ */
+.database-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 28px 16px;
+}
+
+.database-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.database-toolbar h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.database-toolbar p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.database-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border-soft);
+  border-radius: 14px;
+  background: rgba(10, 14, 20, 0.45);
+}
+
+.database-body .empty-state {
+  height: auto;
+}
+
 /* ============ LOG PANEL ============ */
 .log-panel {
   height: 270px;

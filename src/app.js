@@ -162,6 +162,7 @@ function renderAll() {
 function renderNav() {
   $('navCommands').classList.toggle('active', state.view === 'commands');
   $('navMonitor').classList.toggle('active', state.view === 'monitor');
+  $('navDatabase').classList.toggle('active', state.view === 'database');
 }
 
 const SWIPE_WIDTH = 110;
@@ -429,6 +430,14 @@ function renderHeader() {
     return;
   }
 
+  if (state.view === 'database') {
+    $('projectTitle').textContent = 'Manajemen Database';
+    $('projectSub').textContent =
+      'Kelola akun dan koneksi database projek.';
+    actions.hidden = true;
+    return;
+  }
+
   if (state.view === 'home') {
     const projects = state.data.projects;
     const services = projects.flatMap((p) => p.services);
@@ -463,11 +472,13 @@ function renderServices() {
   const projectArea = $('projectArea');
   const commandsView = $('commandsView');
   const monitorView = $('monitorView');
+  const databaseView = $('databaseView');
 
   if (state.view === 'commands') {
     projectArea.hidden = true;
     commandsView.hidden = false;
     monitorView.hidden = true;
+    databaseView.hidden = true;
     logPanel.hidden = true;
     renderCommands();
     return;
@@ -477,14 +488,25 @@ function renderServices() {
     projectArea.hidden = true;
     commandsView.hidden = true;
     monitorView.hidden = false;
+    databaseView.hidden = true;
     logPanel.hidden = true;
     renderMonitor();
+    return;
+  }
+
+  if (state.view === 'database') {
+    projectArea.hidden = true;
+    commandsView.hidden = true;
+    monitorView.hidden = true;
+    databaseView.hidden = false;
+    logPanel.hidden = true;
     return;
   }
 
   projectArea.hidden = false;
   commandsView.hidden = true;
   monitorView.hidden = true;
+  databaseView.hidden = true;
 
   if (state.view === 'home') {
     list.textContent = '';
@@ -784,6 +806,11 @@ function openCommands() {
 
 function openMonitor() {
   state.view = 'monitor';
+  renderAll();
+}
+
+function openDatabase() {
+  state.view = 'database';
   renderAll();
 }
 
@@ -1598,6 +1625,7 @@ function bindStatic() {
   $('brandHome').addEventListener('click', goHome);
   $('navCommands').addEventListener('click', openCommands);
   $('navMonitor').addEventListener('click', openMonitor);
+  $('navDatabase').addEventListener('click', openDatabase);
   $('homeAddProjectBtn').addEventListener('click', () => openProjectModal());
   $('backupBtn').addEventListener('click', backupConfig);
   $('restoreBtn').addEventListener('click', restoreConfig);
