@@ -1732,6 +1732,10 @@ button {
   animation: pop 0.16s ease-out;
 }
 
+.modal.modal-wide {
+  width: min(940px, calc(100vw - 48px));
+}
+
 @keyframes pop {
   from { transform: translateY(8px) scale(0.985); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -1755,6 +1759,21 @@ button {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.modal-form.modal-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 18px;
+  align-items: start;
+}
+
+.modal-form-grid .form-span {
+  grid-column: 1 / -1;
+}
+
+.modal-form-grid .modal-foot {
+  grid-column: 1 / -1;
 }
 
 .field {

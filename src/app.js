@@ -991,10 +991,11 @@ function makeInput(type, props = {}) {
   return input;
 }
 
-function makeField(label, input, hint) {
+function makeField(label, input, hint, extraClass) {
   const wrap = el('label', 'field');
   wrap.append(el('span', null, label), input);
   if (hint) wrap.append(el('small', null, hint));
+  if (extraClass) wrap.classList.add(extraClass);
   return wrap;
 }
 
@@ -1044,6 +1045,7 @@ function mountModal(form, options) {
   });
 
   const modal = el('div', 'modal');
+  if (options.wide) modal.classList.add('modal-wide');
   const head = el('div', 'modal-head');
   head.append(
     el('h2', null, options.title),
@@ -2130,7 +2132,9 @@ function openDbConnectionModal(connection) {
     el('span', 'muted', 'Uji kredensial admin sebelum menyimpan.')
   );
 
-  const form = el('form', 'modal-form');
+  const form = el('form', 'modal-form modal-form-grid');
+  sshGroup.classList.add('form-span');
+  testRow.classList.add('form-span');
   form.append(
     makeField('Nama koneksi', nameInput),
     makeField('Jenis database', engineSelect),
@@ -2154,6 +2158,7 @@ function openDbConnectionModal(connection) {
     title: isEdit ? 'Edit koneksi database' : 'Tambah koneksi database',
     subtitle: 'Simpan kredensial admin untuk mengelola akun database.',
     submitLabel: isEdit ? 'Simpan perubahan' : 'Tambah koneksi',
+    wide: true,
     onSubmit: async () => {
       const data = collect();
       if (!data.name) throw new Error('Nama koneksi wajib diisi.');
@@ -2234,11 +2239,13 @@ function openDbAccountModal(account) {
   });
   noteInput.rows = 3;
 
-  const form = el('form', 'modal-form');
+  const form = el('form', 'modal-form modal-form-grid');
+
   if (connection.engine === 'mysql') {
     form.append(
       makeField('Username', usernameInput, isEdit ? 'Username tidak bisa diubah saat edit.' : ''),
-      makeField('Host akun', hostInput, 'Contoh: % (semua host), localhost, atau IP aplikasi.')
+      makeField('Host akun', hostInput, 'Contoh: % (semua host), localhost, atau IP aplikasi.'),
+      makeField('Password', password.row, passwordHint, 'form-span')
     );
   } else {
     form.append(
@@ -2247,11 +2254,7 @@ function openDbAccountModal(account) {
     );
   }
 
-  if (connection.engine === 'mysql') {
-    form.append(makeField('Password', password.row, passwordHint));
-  }
-
-  const privField = el('div', 'field');
+  const privField = el('div', 'field form-span');
   privField.append(
     el('span', null, 'Hak akses'),
     privilegesWrap,
@@ -2268,6 +2271,7 @@ function openDbAccountModal(account) {
     title: isEdit ? `Edit akun ${account.username}` : 'Tambah akun database',
     subtitle: `${dbEngineLabel(connection)} · ${connection.name}`,
     submitLabel: isEdit ? 'Simpan perubahan' : 'Buat akun',
+    wide: true,
     onSubmit: async () => {
       const username = usernameInput.value.trim();
       if (!username) throw new Error('Username wajib diisi.');
