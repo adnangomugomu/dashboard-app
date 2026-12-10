@@ -1503,6 +1503,20 @@ button {
   color: var(--muted);
 }
 
+.db-account-sub {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+
+.db-chip-server {
+  border-color: rgba(47, 214, 255, 0.25);
+  background: rgba(47, 214, 255, 0.06);
+  color: #8fd8ea;
+}
+
 .db-account-note {
   color: var(--muted-2);
   font-style: italic;

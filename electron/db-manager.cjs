@@ -361,8 +361,7 @@ async function listUsers(connection, adminPassword) {
     .map((row) => ({ username: row[0], host: null }));
 }
 
-function mysqlPrivileges(level, custom) {
-  switch (level) {
+function mysqlPrivileges(level, custom) {  switch (level) {
     case 'all':
       return 'ALL PRIVILEGES';
     case 'readwrite':
@@ -663,6 +662,166 @@ async function applyPrivileges(
   }
 }
 
+/** Ubah baris SHOW GRANTS menjadi daftar akses per database. */
+function parseMysqlGrants(lines) {
+  const entries = new Map();
+
+  for (const line of lines) {
+    const text = String(line || '').trim();
+    const match = /^GRANT (.+?) ON (.+?) TO /i.exec(text);
+    if (!match) continue;
+
+    const privilegeText = match[1].toUpperCase();
+    if (/^USAGE$/i.test(privilegeText)) continue;
+
+    let database = null;
+    let table = null;
+    const target = match[2];
+
+    if (target === '*.*') {
+      database = '*';
+    } else {
+      const parsed = /^`([^`]+)`\.(.+)$/.exec(target);
+      if (!parsed) continue;
+      database = parsed[1];
+      if (parsed[2] !== '*') {
+        table = parsed[2].replace(/`/g, '');
+      }
+    }
+
+    const privileges = privilegeText
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    const key = `${database}\u0000${table || ''}`;
+    const entry = entries.get(key) || { database, table, privileges: [] };
+    for (const privilege of privileges) {
+      if (!entry.privileges.includes(privilege)) {
+        entry.privileges.push(privilege);
+      }
+    }
+    entries.set(key, entry);
+  }
+
+  return [...entries.values()];
+}
+
+function isPgTrue(value) {
+  const text = String(value).toLowerCase();
+  return text === 't' || text === 'true';
+}
+
+const PG_PRIVILEGE_SQL = `
+SELECT r.rolname,
+  has_database_privilege(r.oid, current_database(), 'CONNECT') AS can_connect,
+  has_database_privilege(r.oid, current_database(), 'TEMP') AS can_temp,
+  EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND has_table_privilege(r.oid, c.oid, 'SELECT')
+  ) AS can_select,
+  EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND has_table_privilege(r.oid, c.oid, 'INSERT')
+  ) AS can_insert,
+  EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND has_table_privilege(r.oid, c.oid, 'UPDATE')
+  ) AS can_update,
+  EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND has_table_privilege(r.oid, c.oid, 'DELETE')
+  ) AS can_delete
+FROM pg_roles r
+WHERE r.rolcanlogin
+`;
+
+/**
+ * Ambil hak akses aktual dari server untuk sekumpulan akun.
+ * Mengembalikan Map dengan key `username\0host`.
+ */
+async function collectPrivileges(connection, adminPassword, accounts) {
+  const engine = engineOf(connection);
+  const keys = new Set(
+    (Array.isArray(accounts) ? accounts : []).map(
+      (account) => `${account.username}\u0000${account.host || ''}`
+    )
+  );
+  const result = new Map();
+
+  if (engine === 'mysql') {
+    for (const account of accounts) {
+      const key = `${account.username}\u0000${account.host || ''}`;
+      try {
+        const rows = await query(
+          connection,
+          adminPassword,
+          `SHOW GRANTS FOR ${mysqlLiteral(account.username)}@${mysqlLiteral(account.host || '%')};`
+        );
+        result.set(key, parseMysqlGrants(rows.map((row) => row.join(' '))));
+      } catch {
+        result.set(key, []);
+      }
+    }
+    return result;
+  }
+
+  const databases = (
+    await query(
+      connection,
+      adminPassword,
+      'SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname',
+      { database: 'postgres' }
+    )
+  )
+    .map((row) => row[0])
+    .filter(Boolean);
+
+  for (const database of databases) {
+    let rows = [];
+    try {
+      rows = await query(connection, adminPassword, PG_PRIVILEGE_SQL, {
+        database,
+      });
+    } catch {
+      continue;
+    }
+
+    for (const row of rows) {
+      const username = row[0];
+      const key = `${username}\u0000`;
+      if (keys.size > 0 && !keys.has(key)) continue;
+
+      const privileges = [];
+      if (isPgTrue(row[1])) privileges.push('CONNECT');
+      if (isPgTrue(row[2])) privileges.push('TEMP');
+      if (isPgTrue(row[3])) privileges.push('SELECT');
+      if (isPgTrue(row[4])) privileges.push('INSERT');
+      if (isPgTrue(row[5])) privileges.push('UPDATE');
+      if (isPgTrue(row[6])) privileges.push('DELETE');
+      if (privileges.length === 0) continue;
+
+      const list = result.get(key) || [];
+      list.push({ database, table: null, privileges });
+      result.set(key, list);
+    }
+  }
+
+  return result;
+}
+
 module.exports = {
   test,
   listUsers,
@@ -670,4 +829,5 @@ module.exports = {
   setPassword,
   dropUser,
   applyPrivileges,
+  collectPrivileges,
 };

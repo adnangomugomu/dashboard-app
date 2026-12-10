@@ -398,6 +398,9 @@ class Store {
       host: data.host ? String(data.host).trim() : null,
       passwordEnc: data.passwordEnc ? String(data.passwordEnc) : '',
       privileges: Array.isArray(data.privileges) ? data.privileges : [],
+      serverPrivileges: Array.isArray(data.serverPrivileges)
+        ? data.serverPrivileges
+        : [],
       projectIds: Array.isArray(data.projectIds) ? data.projectIds : [],
       note: data.note ? String(data.note) : '',
       createdAt: new Date().toISOString(),
@@ -422,6 +425,11 @@ class Store {
     if (patch.privileges !== undefined) {
       account.privileges = Array.isArray(patch.privileges)
         ? patch.privileges
+        : [];
+    }
+    if (patch.serverPrivileges !== undefined) {
+      account.serverPrivileges = Array.isArray(patch.serverPrivileges)
+        ? patch.serverPrivileges
         : [];
     }
     if (patch.projectIds !== undefined) {

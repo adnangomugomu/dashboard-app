@@ -1795,6 +1795,11 @@ function buildDbAccountCard(account, connection) {
   const privileges = Array.isArray(account.privileges)
     ? account.privileges
     : [];
+
+  const serverPrivileges = Array.isArray(account.serverPrivileges)
+    ? account.serverPrivileges
+    : [];
+
   if (privileges.length > 0) {
     const chips = el('div', 'db-chips');
     for (const privilege of privileges) {
@@ -1809,8 +1814,28 @@ function buildDbAccountCard(account, connection) {
       );
     }
     meta.append(chips);
-  } else {
+  } else if (serverPrivileges.length === 0) {
     meta.append(el('span', 'muted', 'Belum ada hak akses.'));
+  }
+
+  if (serverPrivileges.length > 0) {
+    meta.append(el('span', 'db-account-sub', 'Akses di server'));
+    const serverChips = el('div', 'db-chips');
+    for (const entry of serverPrivileges) {
+      const database =
+        entry.database === '*'
+          ? 'semua database'
+          : `${entry.database}${entry.table ? `.${entry.table}` : ''}`;
+      const privilegeText = (entry.privileges || [])
+        .map((privilege) =>
+          privilege === 'ALL PRIVILEGES' ? 'semua' : privilege
+        )
+        .join(', ');
+      serverChips.append(
+        el('span', 'db-chip db-chip-server', `${database} · ${privilegeText}`)
+      );
+    }
+    meta.append(serverChips);
   }
 
   const projectNames = (account.projectIds || [])

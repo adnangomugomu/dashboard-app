@@ -153,9 +153,13 @@ server. Alurnya:
    (safeStorage/keyring OS), tidak pernah ditulis ke log.
 3. Klik **+ Akun** untuk membuat akun: username, host (MySQL), password
    (bisa **Generate**), hak akses per database, dan projek yang memakainya.
-4. Tombol **Sinkron** mengimpor daftar user yang sudah ada di server (password
-   tidak ikut terbaca, jadi perlu di-set ulang dari aplikasi bila ingin
-   disimpan).
+4. Tombol **Sinkron** mengimpor daftar user yang sudah ada di server sekaligus
+   memperbarui **Akses di server**: daftar database dan privilege yang benar-benar
+   dimiliki tiap user (MySQL: `SHOW GRANTS`; PostgreSQL: CONNECT/TEMP serta
+   SELECT/INSERT/UPDATE/DELETE per database). Informasi ini hanya untuk dilihat —
+   perubahan akses tetap dilakukan lewat Edit akun, bukan otomatis dari hasil
+   sinkron. Password user hasil sinkron tidak ikut terbaca; set ulang lewat
+   **Ganti password** bila perlu disimpan.
 5. Tombol **Ganti password** mengeksekusi `ALTER USER`/`ALTER ROLE` langsung ke
    server. Password baru hanya terlihat di form saat diketik/di-generate —
    setelah disimpan, password **tidak bisa dilihat atau disalin lagi** dari

@@ -543,6 +543,19 @@ function registerIpc() {
       revoked
     );
 
+    let serverPrivileges = [];
+    try {
+      const accessMap = await DbManager.collectPrivileges(
+        connection,
+        adminPassword,
+        [account]
+      );
+      serverPrivileges =
+        accessMap.get(`${account.username}\u0000${account.host || ''}`) || [];
+    } catch {
+      /* tampilkan akses server menyusul lewat Sinkron */
+    }
+
     const patch = {
       username: account.username,
       host: account.host,
@@ -551,6 +564,7 @@ function registerIpc() {
         level: String((row && row.level) || 'all'),
         custom: String((row && row.custom) || ''),
       })),
+      serverPrivileges,
       projectIds: Array.isArray(input.projectIds) ? input.projectIds : [],
       note: input.note ? String(input.note) : '',
     };
@@ -603,25 +617,47 @@ function registerIpc() {
     const connection = store.getDatabase(connectionId);
     if (!connection) throw new Error('Koneksi database tidak ditemukan.');
 
-    const users = await DbManager.listUsers(
-      connection,
-      dbCrypto.decrypt(connection.adminPassword)
-    );
+    const adminPassword = dbCrypto.decrypt(connection.adminPassword);
+    const users = await DbManager.listUsers(connection, adminPassword);
+
+    let accessMap = null;
+    try {
+      accessMap = await DbManager.collectPrivileges(
+        connection,
+        adminPassword,
+        users
+      );
+    } catch {
+      /* daftar user tetap diimpor; akses bisa dicek ulang nanti */
+    }
+
+    const keyOf = (user) => `${user.username}\u0000${user.host || ''}`;
 
     let added = 0;
     for (const user of users) {
-      const exists = store.data.dbAccounts.some(
+      const key = keyOf(user);
+      const exists = store.data.dbAccounts.find(
         (item) =>
           item.connectionId === connectionId &&
           item.username === user.username &&
           (item.host || '') === (user.host || '')
       );
-      if (exists) continue;
+
+      if (exists) {
+        if (accessMap) {
+          store.updateDbAccount(exists.id, {
+            serverPrivileges: accessMap.get(key) || [],
+          });
+        }
+        continue;
+      }
+
       store.addDbAccount({
         connectionId,
         username: user.username,
         host: user.host,
         privileges: [],
+        serverPrivileges: accessMap ? accessMap.get(key) || [] : [],
         projectIds: [],
         note: 'Disinkronkan dari server',
       });
