@@ -1327,6 +1327,23 @@ button {
   border-color: #26405a;
 }
 
+.db-connection {
+  cursor: grab;
+}
+
+.db-connection:active {
+  cursor: grabbing;
+}
+
+.db-connection.dragging {
+  opacity: 0.45;
+}
+
+.db-connection.drop-target {
+  border-color: var(--cyan);
+  background: #10202c;
+}
+
 .db-conn-icon {
   width: 30px;
   height: 30px;

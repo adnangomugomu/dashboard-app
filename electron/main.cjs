@@ -481,6 +481,10 @@ function registerIpc() {
 
   ipcMain.handle('db:connection:delete', (_e, id) => store.deleteDatabase(id));
 
+  ipcMain.handle('db:connection:reorder', (_e, ids) =>
+    store.reorderDatabases(ids).map(publicConnection)
+  );
+
   ipcMain.handle('db:databases:list', async (_e, connectionId) => {
     const connection = store.getDatabase(connectionId);
     if (!connection) throw new Error('Koneksi database tidak ditemukan.');

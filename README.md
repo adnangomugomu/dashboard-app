@@ -169,6 +169,9 @@ Di detail koneksi, daftar **Database di server** ditampilkan sebagai chip untuk
 koneksi yang sedang dipilih. Tombol **↻** memuat ulang daftar tersebut (mis.
 setelah membuat database baru di server).
 
+Urutan koneksi bisa diatur dengan **drag & drop** pada panel Koneksi; urutannya
+disimpan otomatis dan dipakai lagi saat aplikasi dibuka.
+
 Keamanan penyimpanan:
 
 - Password admin dan password akun disimpan **terenkripsi** memakai

@@ -1780,6 +1780,9 @@ function renderDbDatabaseChips() {
   }
 }
 
+let dbDraggingId = null;
+let suppressDbClick = false;
+
 function buildDbConnectionCard(connection) {
   const accounts = dbAccountsFor(connection.id);
   const card = el(
@@ -1787,6 +1790,9 @@ function buildDbConnectionCard(connection) {
     `db-connection${connection.id === state.dbConnectionId ? ' active' : ''}`
   );
   card.type = 'button';
+  card.draggable = true;
+  card.dataset.connectionId = connection.id;
+  card.title = 'Tarik untuk mengurutkan koneksi';
 
   const icon = el(
     'span',
@@ -1801,11 +1807,80 @@ function buildDbConnectionCard(connection) {
   const badge = el('span', 'badge', String(accounts.length));
 
   card.append(icon, body, badge);
+
+  card.addEventListener('dragstart', (event) => {
+    dbDraggingId = connection.id;
+    suppressDbClick = true;
+    card.classList.add('dragging');
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', connection.id);
+    }
+  });
+
+  card.addEventListener('dragend', () => {
+    dbDraggingId = null;
+    card.classList.remove('dragging');
+    document
+      .querySelectorAll('.db-connection.drop-target')
+      .forEach((node) => node.classList.remove('drop-target'));
+    setTimeout(() => {
+      suppressDbClick = false;
+    }, 80);
+  });
+
+  card.addEventListener('dragover', (event) => {
+    if (!dbDraggingId || dbDraggingId === connection.id) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    card.classList.add('drop-target');
+  });
+
+  card.addEventListener('dragleave', () => {
+    card.classList.remove('drop-target');
+  });
+
+  card.addEventListener('drop', (event) => {
+    event.preventDefault();
+    card.classList.remove('drop-target');
+    const draggedId = dbDraggingId;
+    dbDraggingId = null;
+    if (!draggedId || draggedId === connection.id) return;
+    reorderDbConnections(draggedId, connection.id);
+  });
+
   card.addEventListener('click', () => {
+    if (suppressDbClick) return;
     state.dbConnectionId = connection.id;
     renderDatabase();
   });
+
   return card;
+}
+
+async function reorderDbConnections(draggedId, targetId) {
+  const connections = dbConnections();
+  const ids = connections.map((item) => item.id);
+  const from = ids.indexOf(draggedId);
+  const to = ids.indexOf(targetId);
+  if (from === -1 || to === -1 || from === to) return;
+
+  const [moved] = ids.splice(from, 1);
+  ids.splice(to, 0, moved);
+
+  const byId = new Map(connections.map((item) => [item.id, item]));
+  state.data.databases = ids.map((id) => byId.get(id));
+  renderDatabase();
+
+  try {
+    await bridge.reorderDatabaseConnections(ids);
+  } catch (err) {
+    toast(
+      err && err.message ? err.message : 'Gagal menyimpan urutan koneksi.',
+      'error'
+    );
+    await reload();
+  }
 }
 
 function renderDbAccounts(connection) {

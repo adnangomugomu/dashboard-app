@@ -81,6 +81,8 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('db:connection:save', data),
   deleteDatabaseConnection: (id) =>
     ipcRenderer.invoke('db:connection:delete', id),
+  reorderDatabaseConnections: (ids) =>
+    ipcRenderer.invoke('db:connection:reorder', ids),
   listDatabases: (connectionId) =>
     ipcRenderer.invoke('db:databases:list', connectionId),
   saveDbAccount: (data) => ipcRenderer.invoke('db:account:save', data),

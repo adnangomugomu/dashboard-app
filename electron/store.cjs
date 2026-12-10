@@ -380,6 +380,29 @@ class Store {
     return true;
   }
 
+  reorderDatabases(ids) {
+    const byId = new Map(this.data.databases.map((db) => [db.id, db]));
+    const next = [];
+    const seen = new Set();
+
+    for (const rawId of Array.isArray(ids) ? ids : []) {
+      const id = String(rawId);
+      if (seen.has(id)) continue;
+      const database = byId.get(id);
+      if (!database) continue;
+      next.push(database);
+      seen.add(id);
+    }
+
+    for (const database of this.data.databases) {
+      if (!seen.has(database.id)) next.push(database);
+    }
+
+    this.data.databases = next;
+    this.save();
+    return this.data.databases;
+  }
+
   getDbAccounts(connectionId) {
     return this.data.dbAccounts.filter(
       (account) => account.connectionId === connectionId
