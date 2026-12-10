@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   getData: () => ipcRenderer.invoke('data:get'),
   getVersion: () => ipcRenderer.invoke('app:version'),
+  securityInfo: () => ipcRenderer.invoke('security:info'),
 
   addProject: (name) => ipcRenderer.invoke('project:add', name),
   updateProject: (id, patch) => ipcRenderer.invoke('project:update', id, patch),
@@ -83,7 +84,6 @@ contextBridge.exposeInMainWorld('api', {
   saveDbAccount: (data) => ipcRenderer.invoke('db:account:save', data),
   changeDbPassword: (id, password) =>
     ipcRenderer.invoke('db:account:password', id, password),
-  revealDbPassword: (id) => ipcRenderer.invoke('db:account:reveal', id),
   deleteDbAccount: (id, options) =>
     ipcRenderer.invoke('db:account:delete', id, options),
   syncDbAccounts: (connectionId) =>

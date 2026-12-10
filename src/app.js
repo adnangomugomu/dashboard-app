@@ -8,6 +8,7 @@ const state = {
   projectId: null,
   serviceId: null,
   dbConnectionId: null,
+  security: { encryptionAvailable: true, backend: 'unknown' },
   statuses: {}, // id -> { status, pid }
   logs: {}, // id -> string
 };
@@ -1665,6 +1666,16 @@ function dbConnectionMeta(connection) {
 }
 
 function renderDatabase() {
+  const warning = $('dbSecurityWarning');
+  const weakStorage =
+    !state.security.encryptionAvailable ||
+    state.security.backend === 'basic_text';
+  warning.hidden = !weakStorage;
+  if (weakStorage) {
+    warning.textContent =
+      '⚠ Keyring OS tidak aktif. Password tidak bisa disimpan dengan aman. Aktifkan gnome-keyring / KWallet lalu jalankan ulang aplikasi.';
+  }
+
   const connections = dbConnections();
   if (
     state.dbConnectionId &&
@@ -1756,13 +1767,6 @@ function buildDbAccountCard(account, connection) {
   head.append(title);
 
   const actions = el('div', 'db-account-actions');
-  if (account.hasPassword) {
-    const copyBtn = el('button', 'btn tiny', 'Salin');
-    copyBtn.type = 'button';
-    copyBtn.title = 'Salin password ke clipboard';
-    copyBtn.addEventListener('click', () => copyDbPassword(account));
-    actions.append(copyBtn);
-  }
 
   const passBtn = el(
     'button',
@@ -1832,21 +1836,6 @@ function buildDbAccountCard(account, connection) {
   return card;
 }
 
-async function copyDbPassword(account) {
-  try {
-    const result = await bridge.revealDbPassword(account.id);
-    const password = result && result.password;
-    if (!password) {
-      toast('Password tidak tersimpan untuk akun ini.', 'error');
-      return;
-    }
-    await navigator.clipboard.writeText(password);
-    toast('Password disalin ke clipboard.', 'success');
-  } catch (err) {
-    toast(err && err.message ? err.message : 'Gagal menyalin password.', 'error');
-  }
-}
-
 function makeSelect(options, value) {
   const select = document.createElement('select');
   for (const option of options) {
@@ -1872,24 +1861,34 @@ function makePasswordField(value = '', placeholder = '••••••••')
     autocomplete: 'new-password',
   });
 
-  const showBtn = el('button', 'btn tiny', 'Lihat');
-  showBtn.type = 'button';
-  showBtn.addEventListener('click', () => {
-    const show = input.type === 'password';
-    input.type = show ? 'text' : 'password';
-    showBtn.textContent = show ? 'Sembunyikan' : 'Lihat';
-  });
-
   const generateBtn = el('button', 'btn tiny', 'Generate');
   generateBtn.type = 'button';
+  generateBtn.title = 'Isi password acak (tampil hanya di form ini)';
   generateBtn.addEventListener('click', () => {
     input.value = randomDbPassword();
     input.type = 'text';
-    showBtn.textContent = 'Sembunyikan';
+    input.focus();
+    input.select();
+  });
+
+  const copyBtn = el('button', 'btn tiny', 'Salin');
+  copyBtn.type = 'button';
+  copyBtn.title = 'Salin password dari form (bukan dari data tersimpan)';
+  copyBtn.addEventListener('click', async () => {
+    if (!input.value) {
+      toast('Belum ada password di kolom ini.', 'error');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(input.value);
+      toast('Password dari form disalin. Simpan ke tempat aman.', 'success');
+    } catch {
+      toast('Gagal menyalin password.', 'error');
+    }
   });
 
   const row = el('div', 'input-row');
-  row.append(input, generateBtn, showBtn);
+  row.append(input, generateBtn, copyBtn);
   return { input, row };
 }
 
@@ -2120,8 +2119,8 @@ function openDbConnectionModal(connection) {
       'Password admin',
       password.row,
       isEdit
-        ? 'Kosongkan jika tidak ingin mengubah password admin.'
-        : 'Dipakai untuk membuat akun dan mengatur hak akses.'
+        ? 'Kosongkan jika tidak ingin mengubah. Password tersimpan tidak bisa dilihat lagi.'
+        : 'Dipakai untuk membuat akun dan mengatur hak akses. Tidak bisa dilihat lagi setelah disimpan.'
     ),
     testRow
   );
@@ -2181,8 +2180,8 @@ function openDbAccountModal(account) {
     isEdit ? 'Kosongkan jika tidak diubah' : '••••••••'
   );
   const passwordHint = isEdit
-    ? 'Kosongkan jika password tidak diubah.'
-    : 'Wajib diisi untuk akun baru. Klik Generate untuk password acak.';
+    ? 'Kosongkan jika password tidak diubah. Password lama tidak bisa dilihat/disalin.'
+    : 'Wajib diisi. Klik Generate, lalu salin sebelum menyimpan — setelah tersimpan password tidak bisa dilihat lagi.';
 
   const privilegesWrap = el('div', 'db-priv-list');
   const initialPrivileges =
@@ -2292,7 +2291,7 @@ function openDbPasswordModal(account) {
     makeField(
       `Password baru untuk ${account.username}`,
       password.row,
-      'Password langsung diganti di server dan disimpan terenkripsi.'
+      'Salin sekarang sebelum menyimpan. Setelah tersimpan, password tidak bisa dilihat atau disalin lagi.'
     )
   );
 
@@ -2520,6 +2519,12 @@ async function init() {
     $('appVersion').textContent = `v${version}`;
   } catch {
     /* abaikan */
+  }
+
+  try {
+    state.security = await bridge.securityInfo();
+  } catch {
+    /* abaikan; anggap aman */
   }
 
   refreshServerStatus();

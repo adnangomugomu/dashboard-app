@@ -19,6 +19,12 @@ class Store {
     this.file = file;
     this.data = { projects: [], commands: [], databases: [], dbAccounts: [] };
     this.load();
+    // File berisi kredensial terenkripsi: hanya boleh dibaca pemiliknya.
+    try {
+      fs.chmodSync(this.file, 0o600);
+    } catch {
+      /* abaikan */
+    }
   }
 
   get backupsDir() {
@@ -49,10 +55,23 @@ class Store {
   }
 
   write() {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = `${this.file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2), 'utf8');
+    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2), {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    try {
+      fs.chmodSync(tmp, 0o600);
+    } catch {
+      /* abaikan */
+    }
     fs.renameSync(tmp, this.file);
+    try {
+      fs.chmodSync(this.file, 0o600);
+    } catch {
+      /* abaikan */
+    }
   }
 
   save() {
@@ -73,7 +92,7 @@ class Store {
         return;
       }
 
-      fs.mkdirSync(this.backupsDir, { recursive: true });
+      fs.mkdirSync(this.backupsDir, { recursive: true, mode: 0o700 });
       const files = this.listBackups();
 
       const latest = files[files.length - 1];
@@ -86,11 +105,13 @@ class Store {
       }
 
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      fs.writeFileSync(
-        path.join(this.backupsDir, `config-${stamp}.json`),
-        current,
-        'utf8'
-      );
+      const backupFile = path.join(this.backupsDir, `config-${stamp}.json`);
+      fs.writeFileSync(backupFile, current, { encoding: 'utf8', mode: 0o600 });
+      try {
+        fs.chmodSync(backupFile, 0o600);
+      } catch {
+        /* abaikan */
+      }
 
       const all = this.listBackups();
       for (const name of all.slice(0, Math.max(0, all.length - MAX_BACKUPS))) {

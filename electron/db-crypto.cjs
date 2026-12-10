@@ -14,21 +14,26 @@ const { safeStorage } = require('electron');
 const ENC_PREFIX = 'enc:v1:';
 const PLAIN_PREFIX = 'plain:';
 
+function isAvailable() {
+  try {
+    return safeStorage.isEncryptionAvailable();
+  } catch {
+    return false;
+  }
+}
+
 function encrypt(value) {
   const text = String(value == null ? '' : value);
   if (!text) return '';
 
-  try {
-    if (safeStorage.isEncryptionAvailable()) {
-      return (
-        ENC_PREFIX + safeStorage.encryptString(text).toString('base64')
-      );
-    }
-  } catch {
-    /* pakai fallback di bawah */
+  if (!isAvailable()) {
+    throw new Error(
+      'Keyring OS tidak aktif, jadi password tidak disimpan agar tidak bocor. ' +
+        'Aktifkan gnome-keyring/KWallet lalu jalankan ulang aplikasi.'
+    );
   }
 
-  return PLAIN_PREFIX + Buffer.from(text, 'utf8').toString('base64');
+  return ENC_PREFIX + safeStorage.encryptString(text).toString('base64');
 }
 
 function decrypt(value) {

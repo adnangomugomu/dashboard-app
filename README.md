@@ -157,8 +157,23 @@ server. Alurnya:
    tidak ikut terbaca, jadi perlu di-set ulang dari aplikasi bila ingin
    disimpan).
 5. Tombol **Ganti password** mengeksekusi `ALTER USER`/`ALTER ROLE` langsung ke
-   server, lalu menyimpan password baru secara terenkripsi. Tombol **Salin**
-   menyalin password ke clipboard.
+   server. Password baru hanya terlihat di form saat diketik/di-generate —
+   setelah disimpan, password **tidak bisa dilihat atau disalin lagi** dari
+   aplikasi. Salin dulu sebelum menyimpan bila perlu dipasang di `.env` aplikasi.
+
+Keamanan penyimpanan:
+
+- Password admin dan password akun disimpan **terenkripsi** memakai
+  `safeStorage` Electron (keyring OS: gnome-keyring/KWallet). Renderer tidak
+  pernah menerima nilai terenkripsi maupun plaintext-nya.
+- File konfigurasi dan backup dibuat dengan izin `0600` (hanya pemilik), folder
+  `0700`. Jika keyring OS tidak aktif, aplikasi menampilkan peringatan dan
+  **menolak menyimpan password** (tidak jatuh ke penyimpanan base64).
+- Password akun yang tersimpan tidak memiliki jalur baca sama sekali. Tombol
+  **Salin** hanya menyalin isi form sebelum disimpan, bukan password tersimpan.
+  Untuk mengganti, gunakan **Ganti password**.
+- Backup konfigurasi tetap memuat ciphertext; saat di-restore di mesin lain
+  password perlu diisi ulang karena kunci terikat ke keyring mesin asal.
 
 Catatan:
 
@@ -168,9 +183,6 @@ Catatan:
 - Menghapus akun dari aplikasi juga menjalankan `DROP USER` / `DROP ROLE` di
   server. Akun yang masih memiliki objek (mis. pemilik tabel di PostgreSQL)
   akan ditolak server dan pesan errornya ditampilkan.
-- Backup konfigurasi menyimpan password dalam bentuk terenkripsi. Saat di-restore
-  di mesin lain, password perlu diisi ulang karena kunci enkripsi terikat ke
-  keyring OS mesin asal.
 
 ## Lokasi konfigurasi & backup
 

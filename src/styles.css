@@ -1242,6 +1242,16 @@ button {
   font-size: 12px;
 }
 
+.db-security-warning {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 181, 46, 0.35);
+  background: rgba(255, 181, 46, 0.08);
+  color: var(--amber);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .db-layout {
   flex: 1;
   min-height: 0;

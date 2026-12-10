@@ -10,6 +10,7 @@ const {
   Menu,
   nativeImage,
   Notification,
+  safeStorage,
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -178,6 +179,21 @@ function registerIpc() {
   ipcMain.handle('data:get', () => publicData());
   ipcMain.handle('app:version', () => app.getVersion());
 
+  ipcMain.handle('security:info', () => {
+    let backend = 'unknown';
+    try {
+      backend = safeStorage.getSelectedStorageBackend
+        ? safeStorage.getSelectedStorageBackend()
+        : 'unknown';
+    } catch {
+      /* backend tidak tersedia */
+    }
+    return {
+      encryptionAvailable: safeStorage.isEncryptionAvailable(),
+      backend,
+    };
+  });
+
   ipcMain.handle('project:add', (_e, name) => store.addProject(name));
   ipcMain.handle('project:update', (_e, id, patch) => store.updateProject(id, patch));
   ipcMain.handle('project:delete', (_e, id) => {
@@ -279,8 +295,13 @@ function registerIpc() {
       fs.writeFileSync(
         result.filePath,
         JSON.stringify(store.getData(), null, 2),
-        'utf8'
+        { encoding: 'utf8', mode: 0o600 }
       );
+      try {
+        fs.chmodSync(result.filePath, 0o600);
+      } catch {
+        /* abaikan */
+      }
       return { ok: true, path: result.filePath };
     } catch (err) {
       return { ok: false, error: err.message };
@@ -492,6 +513,7 @@ function registerIpc() {
     const privileges = Array.isArray(input.privileges) ? input.privileges : [];
     const revoked = Array.isArray(input.revoked) ? input.revoked : [];
     const password = input.password ? String(input.password) : '';
+    const passwordEnc = password ? dbCrypto.encrypt(password) : '';
     const adminPassword = dbCrypto.decrypt(connection.adminPassword);
 
     if (!existing) {
@@ -532,7 +554,7 @@ function registerIpc() {
       projectIds: Array.isArray(input.projectIds) ? input.projectIds : [],
       note: input.note ? String(input.note) : '',
     };
-    if (password) patch.passwordEnc = dbCrypto.encrypt(password);
+    if (password) patch.passwordEnc = passwordEnc;
 
     const saved = existing
       ? store.updateDbAccount(existing.id, patch)
@@ -549,24 +571,19 @@ function registerIpc() {
     const value = String(password || '');
     if (!value) throw new Error('Password baru wajib diisi.');
 
+    const encrypted = dbCrypto.encrypt(value);
+
     await DbManager.setPassword(
       connection,
       dbCrypto.decrypt(connection.adminPassword),
       account,
       value
     );
-    store.updateDbAccount(id, { passwordEnc: dbCrypto.encrypt(value) });
+    store.updateDbAccount(id, { passwordEnc: encrypted });
     return true;
   });
 
-  ipcMain.handle('db:account:reveal', (_e, id) => {
-    const account = store.findDbAccount(id);
-    if (!account) throw new Error('Akun tidak ditemukan.');
-    return { password: dbCrypto.decrypt(account.passwordEnc) };
-  });
-
-  ipcMain.handle('db:account:delete', async (_e, id, options) => {
-    const account = store.findDbAccount(id);
+  ipcMain.handle('db:account:delete', async (_e, id, options) => {    const account = store.findDbAccount(id);
     if (!account) return false;
 
     if (!options || options.dropOnServer !== false) {
