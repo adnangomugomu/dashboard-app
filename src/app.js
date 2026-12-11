@@ -1953,7 +1953,7 @@ function buildDbConnectionCard(connection) {
   card.dataset.connectionId = connection.id;
   card.title = 'Buka koneksi · tarik untuk mengurutkan';
 
-  const icon = el(
+  const iconBox = el(
     'span',
     'db-conn-icon',
     connection.engine === 'postgres' ? '🐘' : '🐬'
@@ -1967,19 +1967,21 @@ function buildDbConnectionCard(connection) {
 
   const actions = el('div', 'db-connection-actions');
 
-  const editBtn = el('button', 'icon-btn db-conn-action', '✎');
+  const editBtn = el('button', 'icon-btn db-conn-action');
   editBtn.type = 'button';
   editBtn.title = 'Edit koneksi';
   editBtn.setAttribute('aria-label', 'Edit koneksi');
+  editBtn.append(icon('edit'));
   editBtn.addEventListener('click', (event) => {
     event.stopPropagation();
     openDbConnectionModal(connection);
   });
 
-  const deleteBtn = el('button', 'icon-btn db-conn-action danger', '🗑');
+  const deleteBtn = el('button', 'icon-btn db-conn-action danger');
   deleteBtn.type = 'button';
   deleteBtn.title = 'Hapus koneksi';
   deleteBtn.setAttribute('aria-label', 'Hapus koneksi');
+  deleteBtn.append(icon('trash'));
   deleteBtn.addEventListener('click', (event) => {
     event.stopPropagation();
     deleteCurrentDbConnection(connection);
@@ -1987,7 +1989,7 @@ function buildDbConnectionCard(connection) {
 
   actions.append(editBtn, deleteBtn);
 
-  card.append(icon, body, badge, actions);
+  card.append(iconBox, body, badge, actions);
 
   card.addEventListener('dragstart', (event) => {
     dbDraggingId = connection.id;

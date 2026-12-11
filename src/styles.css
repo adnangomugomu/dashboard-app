@@ -1432,6 +1432,16 @@ button {
   border-radius: 7px;
 }
 
+.db-conn-action .icon {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .db-conn-action.danger {
   color: var(--red);
   border-color: rgba(255, 92, 108, 0.35);
