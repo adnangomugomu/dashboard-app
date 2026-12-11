@@ -917,9 +917,19 @@ async function stopAll() {
 }
 
 async function deleteProject(project) {
-  const ok = window.confirm(
-    `Hapus projek "${project.name}" beserta semua service-nya?`
-  );
+  const ok = await confirmDialog({
+    title: `Hapus projek "${project.name}"?`,
+    subtitle: `${project.services.length} service di dalamnya ikut terhapus.`,
+    message:
+      'Semua service pada projek ini akan dihentikan lalu dihapus dari aplikasi. Tindakan ini tidak bisa dibatalkan.',
+    facts: [
+      { label: 'Projek', value: project.name },
+      { label: 'Total service', value: String(project.services.length) },
+    ],
+    confirmLabel: 'Hapus projek',
+    icon: '🗑️',
+    tone: 'danger',
+  });
   if (!ok) return;
 
   await bridge.deleteProject(project.id);
@@ -933,7 +943,19 @@ async function deleteProject(project) {
 }
 
 async function deleteService(service) {
-  const ok = window.confirm(`Hapus service "${service.name}"?`);
+  const ok = await confirmDialog({
+    title: `Hapus service "${service.name}"?`,
+    subtitle: 'Service akan dihentikan lalu dihapus dari projek ini.',
+    message:
+      'Folder projek tidak ikut terhapus — hanya catatan service di aplikasi yang dihapus.',
+    facts: [
+      { label: 'Folder', value: service.path },
+      { label: 'Command', value: service.command },
+    ],
+    confirmLabel: 'Hapus service',
+    icon: '🗑️',
+    tone: 'danger',
+  });
   if (!ok) return;
 
   await bridge.deleteService(service.id);
@@ -1542,7 +1564,14 @@ function openCommandModal(command) {
 }
 
 async function deleteSavedCommand(command) {
-  const ok = window.confirm(`Hapus command "${command.name}"?`);
+  const ok = await confirmDialog({
+    title: `Hapus command "${command.name}"?`,
+    subtitle: 'Command akan dihapus dari daftar tersimpan.',
+    facts: [{ label: 'Command', value: command.command }],
+    confirmLabel: 'Hapus command',
+    icon: '🗑️',
+    tone: 'danger',
+  });
   if (!ok) return;
 
   await bridge.deleteCommand(command.id);
@@ -1583,9 +1612,15 @@ async function runBackgroundCommand(command) {
 }
 
 async function stopBackgroundCommand(command, pid) {
-  const ok = window.confirm(
-    `Hentikan "${command.name}" (pid ${pid})?`
-  );
+  const ok = await confirmDialog({
+    title: 'Hentikan command background?',
+    subtitle: command.name,
+    message: `Proses dengan PID ${pid} akan dihentikan.`,
+    facts: [{ label: 'PID', value: String(pid) }],
+    confirmLabel: 'Hentikan',
+    icon: '⏹️',
+    tone: 'danger',
+  });
   if (!ok) return;
 
   const result = await bridge.stopBackgroundCommand(pid);
@@ -1626,9 +1661,14 @@ async function runLinuxCommand(command) {
   // berjalan). Command baru memakai slot yang sama dengan command lama.
   const adaYangJalan = commandStatus === 'running';
   if (adaYangJalan) {
-    const lanjut = window.confirm(
-      'Masih ada command yang berjalan dan akan dihentikan.\nLanjut jalankan command baru?'
-    );
+    const lanjut = await confirmDialog({
+      title: 'Masih ada command berjalan',
+      message:
+        'Command baru akan menggantikan command yang sedang berjalan. Proses lama akan dihentikan.',
+      confirmLabel: 'Hentikan & jalankan',
+      icon: '⚠️',
+      tone: 'danger',
+    });
     if (!lanjut) return;
   }
 
@@ -2708,9 +2748,28 @@ async function deleteDbAccount(account) {
   const label = account.host
     ? `${account.username}@${account.host}`
     : account.username;
-  const ok = window.confirm(
-    `Hapus akun "${label}"?\n\nAkun juga akan dihapus dari server database.`
+  const connection = dbConnections().find(
+    (item) => item.id === account.connectionId
   );
+  const ok = await confirmDialog({
+    title: `Hapus akun "${label}"?`,
+    subtitle: connection ? `${dbEngineLabel(connection)} · ${connection.name}` : '',
+    message:
+      'Akun akan dihapus dari aplikasi dan dijalankan DROP USER/ROLE di server database. Tindakan ini tidak bisa dibatalkan.',
+    facts: [
+      { label: 'Username', value: label },
+      connection
+        ? { label: 'Koneksi', value: connection.name }
+        : null,
+      ...(account.privileges || []).slice(0, 4).map((row) => ({
+        label: 'Akses',
+        value: row.database,
+      })),
+    ].filter(Boolean),
+    confirmLabel: 'Hapus akun',
+    icon: '🗑️',
+    tone: 'danger',
+  });
   if (!ok) return;
 
   try {
@@ -2726,9 +2785,21 @@ async function deleteCurrentDbConnection() {
   const connection = currentDbConnection();
   if (!connection) return;
 
-  const ok = window.confirm(
-    `Hapus koneksi "${connection.name}"?\n\nSemua catatan akun pada koneksi ini juga dihapus dari aplikasi (akun di server tidak diubah).`
-  );
+  const ok = await confirmDialog({
+    title: `Hapus koneksi "${connection.name}"?`,
+    subtitle: dbConnectionMeta(connection),
+    message:
+      'Semua catatan akun pada koneksi ini dihapus dari aplikasi. Akun di server database tidak diubah.',
+    facts: [
+      {
+        label: 'Akun tercatat',
+        value: String(dbAccountsFor(connection.id).length),
+      },
+    ],
+    confirmLabel: 'Hapus koneksi',
+    icon: '🗑️',
+    tone: 'danger',
+  });
   if (!ok) return;
 
   try {
