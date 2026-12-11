@@ -1404,11 +1404,18 @@ button {
   outline-offset: 1px;
 }
 
+.db-connection {
+  position: relative;
+}
+
 .db-connection-actions {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s ease;
@@ -1428,11 +1435,15 @@ button {
 .db-conn-action {
   width: 24px;
   height: 24px;
+  padding: 0;
   font-size: 12px;
   border-radius: 7px;
+  display: grid;
+  place-items: center;
 }
 
 .db-conn-action .icon {
+  display: block;
   width: 13px;
   height: 13px;
   fill: none;

@@ -99,7 +99,7 @@ function el(tag, className, text) {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const ICON_PATHS = {
-  edit: 'M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3Z M13.5 6.5l3 3',
+  edit: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z M15 5l4 4',
   trash:
     'M4 7h16 M9 7V5h6v2 M6.5 7l.8 12h9.4l.8-12 M10 11v5 M14 11v5',
 };
