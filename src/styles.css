@@ -1412,19 +1412,22 @@ button {
   position: absolute;
   right: 0;
   top: 50%;
-  transform: translateY(-50%);
+  transform: translateY(-50%) translateX(8px);
   display: flex;
   align-items: center;
   gap: 4px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s ease;
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .db-connection:hover .db-connection-actions,
 .db-connection:focus-within .db-connection-actions {
   opacity: 1;
   pointer-events: auto;
+  transform: translateY(-50%) translateX(0);
 }
 
 .db-conn-right {
@@ -1438,12 +1441,18 @@ button {
   position: absolute;
   right: 0;
   top: 50%;
-  transform: translateY(-50%);
+  transform: translateY(-50%) scale(1);
+  opacity: 1;
+  pointer-events: none;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.db-connection:hover .badge,
-.db-connection:focus-within .badge {
-  display: none;
+.db-connection:hover .db-conn-right .badge,
+.db-connection:focus-within .db-conn-right .badge {
+  opacity: 0;
+  transform: translateY(-50%) scale(0.75);
 }
 
 .db-conn-action {
@@ -1454,6 +1463,21 @@ button {
   border-radius: 7px;
   display: grid;
   place-items: center;
+  transform: translateY(2px) scale(0.9);
+  transition:
+    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.db-connection:hover .db-conn-action,
+.db-connection:focus-within .db-conn-action {
+  transform: translateY(0) scale(1);
+}
+
+.db-conn-action:nth-child(2) {
+  transition-delay: 0.03s;
 }
 
 .db-conn-action .icon {
@@ -1474,6 +1498,14 @@ button {
 
 .db-conn-action.danger:hover {
   background: rgba(255, 92, 108, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-connection-actions,
+  .db-conn-right .badge,
+  .db-conn-action {
+    transition: none;
+  }
 }
 
 .db-conn-icon {
