@@ -1410,7 +1410,7 @@ button {
 
 .db-connection-actions {
   position: absolute;
-  right: 8px;
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
@@ -1425,6 +1425,20 @@ button {
 .db-connection:focus-within .db-connection-actions {
   opacity: 1;
   pointer-events: auto;
+}
+
+.db-conn-right {
+  position: relative;
+  width: 52px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.db-conn-right .badge {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .db-connection:hover .badge,

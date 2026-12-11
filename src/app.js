@@ -1989,7 +1989,10 @@ function buildDbConnectionCard(connection) {
 
   actions.append(editBtn, deleteBtn);
 
-  card.append(iconBox, body, badge, actions);
+  const right = el('div', 'db-conn-right');
+  right.append(badge, actions);
+
+  card.append(iconBox, body, right);
 
   card.addEventListener('dragstart', (event) => {
     dbDraggingId = connection.id;
