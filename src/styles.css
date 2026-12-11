@@ -2085,6 +2085,7 @@ button {
   border-radius: 14px;
   font-size: 20px;
   flex-shrink: 0;
+  color: var(--cyan);
   background: linear-gradient(135deg, rgba(47, 214, 255, 0.18), rgba(47, 123, 255, 0.18));
   border: 1px solid rgba(47, 214, 255, 0.35);
   box-shadow: 0 8px 24px rgba(47, 123, 255, 0.18);
@@ -2094,6 +2095,17 @@ button {
   background: rgba(255, 92, 108, 0.12);
   border-color: rgba(255, 92, 108, 0.4);
   box-shadow: none;
+  color: var(--red);
+}
+
+.confirm-icon .icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .confirm-head-text h2 {

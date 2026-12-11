@@ -102,6 +102,8 @@ const ICON_PATHS = {
   edit: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z M15 5l4 4',
   trash:
     'M4 7h16 M9 7V5h6v2 M6.5 7l.8 12h9.4l.8-12 M10 11v5 M14 11v5',
+  alert:
+    'M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z M12 9v4 M12 17h.01',
 };
 
 /** Ikon garis (stroke) supaya tampilannya konsisten, tidak bergantung emoji. */
@@ -930,7 +932,7 @@ async function deleteProject(project) {
       { label: 'Total service', value: String(project.services.length) },
     ],
     confirmLabel: 'Hapus projek',
-    icon: '🗑️',
+    icon: icon('alert'),
     tone: 'danger',
   });
   if (!ok) return;
@@ -956,7 +958,7 @@ async function deleteService(service) {
       { label: 'Command', value: service.command },
     ],
     confirmLabel: 'Hapus service',
-    icon: '🗑️',
+    icon: icon('alert'),
     tone: 'danger',
   });
   if (!ok) return;
@@ -1055,8 +1057,14 @@ function confirmDialog(options = {}) {
     const modal = el('div', 'modal modal-confirm');
 
     const head = el('div', 'confirm-head');
+    const iconWrap = el('div', `confirm-icon ${tone}`);
+    if (icon && typeof icon === 'object' && icon.nodeType) {
+      iconWrap.append(icon);
+    } else {
+      iconWrap.textContent = icon;
+    }
     head.append(
-      el('div', `confirm-icon ${tone}`, icon),
+      iconWrap,
       (() => {
         const text = el('div', 'confirm-head-text');
         text.append(el('h2', null, title));
@@ -1577,7 +1585,7 @@ async function deleteSavedCommand(command) {
     subtitle: 'Command akan dihapus dari daftar tersimpan.',
     facts: [{ label: 'Command', value: command.command }],
     confirmLabel: 'Hapus command',
-    icon: '🗑️',
+    icon: icon('alert'),
     tone: 'danger',
   });
   if (!ok) return;
@@ -1674,7 +1682,7 @@ async function runLinuxCommand(command) {
       message:
         'Command baru akan menggantikan command yang sedang berjalan. Proses lama akan dihentikan.',
       confirmLabel: 'Hentikan & jalankan',
-      icon: '⚠️',
+      icon: icon('alert'),
       tone: 'danger',
     });
     if (!lanjut) return;
@@ -2817,7 +2825,7 @@ async function deleteDbAccount(account) {
       })),
     ].filter(Boolean),
     confirmLabel: 'Hapus akun',
-    icon: '🗑️',
+    icon: icon('alert'),
     tone: 'danger',
   });
   if (!ok) return;
@@ -2847,7 +2855,7 @@ async function deleteCurrentDbConnection(target) {
       },
     ],
     confirmLabel: 'Hapus koneksi',
-    icon: '🗑️',
+    icon: icon('alert'),
     tone: 'danger',
   });
   if (!ok) return;
