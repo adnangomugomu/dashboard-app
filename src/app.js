@@ -357,6 +357,7 @@ function renderProjects() {
     const item = el('div', `project-item${active ? ' active' : ''}`);
     item.setAttribute('role', 'button');
     item.tabIndex = 0;
+    item.title = `Buka projek ${project.name}`;
 
     item.addEventListener('click', () => {
       if (item.dataset.justDragged === '1') return;
@@ -588,6 +589,7 @@ function renderHome() {
       el('p', null, 'Belum ada projek. Tambahkan projek pertama untuk mulai.')
     );
     const btn = el('button', 'btn primary', '+ Tambah Projek');
+    btn.title = 'Tambah projek baru';
     btn.addEventListener('click', () => openProjectModal());
     empty.append(btn);
     list.append(empty);
@@ -600,6 +602,7 @@ function renderHome() {
     const row = el('div', 'home-project');
     row.tabIndex = 0;
     row.setAttribute('role', 'button');
+    row.title = `Buka projek ${project.name}`;
     row.addEventListener('click', () => selectProject(project.id));
     row.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') selectProject(project.id);
@@ -1078,12 +1081,14 @@ function confirmDialog(options = {}) {
     const foot = el('div', 'confirm-actions');
     const cancelBtn = el('button', 'btn ghost', cancelLabel);
     cancelBtn.type = 'button';
+    cancelBtn.title = 'Batalkan';
     const okBtn = el(
       'button',
       `btn ${tone === 'danger' ? 'danger' : 'primary'} confirm-ok`,
       confirmLabel
     );
     okBtn.type = 'button';
+    okBtn.title = confirmLabel;
     foot.append(cancelBtn, okBtn);
 
     modal.append(head, body, foot);
@@ -1188,10 +1193,12 @@ function mountModal(form, options) {
   const footer = el('div', 'modal-foot');
   const cancelBtn = el('button', 'btn ghost', 'Batal');
   cancelBtn.type = 'button';
+  cancelBtn.title = 'Batalkan dan tutup dialog';
   cancelBtn.addEventListener('click', closeModal);
 
   const submitBtn = el('button', 'btn primary', options.submitLabel || 'Simpan');
   submitBtn.type = 'submit';
+  submitBtn.title = options.submitTitle || 'Simpan perubahan';
 
   footer.append(cancelBtn, submitBtn);
   form.append(footer);
@@ -1273,6 +1280,7 @@ function openServiceModal(service) {
 
   const browseBtn = el('button', 'btn ghost', 'Pilih…');
   browseBtn.type = 'button';
+  browseBtn.title = 'Pilih folder service';
   browseBtn.addEventListener('click', async () => {
     const folder = await bridge.pickFolder();
     if (!folder) return;
@@ -1936,13 +1944,14 @@ let suppressDbClick = false;
 function buildDbConnectionCard(connection) {
   const accounts = dbAccountsFor(connection.id);
   const card = el(
-    'button',
+    'div',
     `db-connection${connection.id === state.dbConnectionId ? ' active' : ''}`
   );
-  card.type = 'button';
   card.draggable = true;
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
   card.dataset.connectionId = connection.id;
-  card.title = 'Tarik untuk mengurutkan koneksi';
+  card.title = 'Buka koneksi · tarik untuk mengurutkan';
 
   const icon = el(
     'span',
@@ -1956,7 +1965,29 @@ function buildDbConnectionCard(connection) {
   );
   const badge = el('span', 'badge', String(accounts.length));
 
-  card.append(icon, body, badge);
+  const actions = el('div', 'db-connection-actions');
+
+  const editBtn = el('button', 'icon-btn db-conn-action', '✎');
+  editBtn.type = 'button';
+  editBtn.title = 'Edit koneksi';
+  editBtn.setAttribute('aria-label', 'Edit koneksi');
+  editBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openDbConnectionModal(connection);
+  });
+
+  const deleteBtn = el('button', 'icon-btn db-conn-action danger', '🗑');
+  deleteBtn.type = 'button';
+  deleteBtn.title = 'Hapus koneksi';
+  deleteBtn.setAttribute('aria-label', 'Hapus koneksi');
+  deleteBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    deleteCurrentDbConnection(connection);
+  });
+
+  actions.append(editBtn, deleteBtn);
+
+  card.append(icon, body, badge, actions);
 
   card.addEventListener('dragstart', (event) => {
     dbDraggingId = connection.id;
@@ -1999,10 +2030,19 @@ function buildDbConnectionCard(connection) {
     reorderDbConnections(draggedId, connection.id);
   });
 
-  card.addEventListener('click', () => {
+  const selectCard = () => {
     if (suppressDbClick) return;
     state.dbConnectionId = connection.id;
     renderDatabase();
+  };
+
+  card.addEventListener('click', selectCard);
+  card.addEventListener('keydown', (event) => {
+    if (event.target !== card) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      selectCard();
+    }
   });
 
   return card;
@@ -2091,16 +2131,19 @@ function buildDbAccountCard(account, connection) {
 
   const passBtn = el('button', 'btn tiny', 'Reset Password');
   passBtn.type = 'button';
+  passBtn.title = 'Reset password akun di server database';
   passBtn.addEventListener('click', () => openDbPasswordModal(account));
   actions.append(passBtn);
 
   const editBtn = el('button', 'btn tiny', 'Edit');
   editBtn.type = 'button';
+  editBtn.title = 'Edit akun dan hak akses';
   editBtn.addEventListener('click', () => openDbAccountModal(account));
   actions.append(editBtn);
 
   const deleteBtn = el('button', 'btn tiny danger', 'Hapus');
   deleteBtn.type = 'button';
+  deleteBtn.title = 'Hapus akun dari aplikasi dan server';
   deleteBtn.addEventListener('click', () => deleteDbAccount(account));
   actions.append(deleteBtn);
 
@@ -2388,6 +2431,7 @@ function openDbConnectionModal(connection) {
 
   const testBtn = el('button', 'btn ghost', 'Test koneksi');
   testBtn.type = 'button';
+  testBtn.title = 'Uji kredensial admin sebelum menyimpan';
   testBtn.addEventListener('click', async () => {
     testBtn.disabled = true;
     testBtn.textContent = 'Menguji…';
@@ -2535,6 +2579,7 @@ async function openDbAccountModal(account) {
 
   const addPrivBtn = el('button', 'btn tiny', '+ Database');
   addPrivBtn.type = 'button';
+  addPrivBtn.title = 'Tambah baris hak akses database';
   addPrivBtn.addEventListener('click', () => {
     privilegesWrap.append(
       makePrivilegeRow({ database: '', level: 'all' }, databases)
@@ -2781,8 +2826,8 @@ async function deleteDbAccount(account) {
   }
 }
 
-async function deleteCurrentDbConnection() {
-  const connection = currentDbConnection();
+async function deleteCurrentDbConnection(target) {
+  const connection = target || currentDbConnection();
   if (!connection) return;
 
   const ok = await confirmDialog({
@@ -2805,7 +2850,7 @@ async function deleteCurrentDbConnection() {
   try {
     await bridge.deleteDatabaseConnection(connection.id);
     delete state.dbDatabaseCache[connection.id];
-    state.dbConnectionId = null;
+    if (state.dbConnectionId === connection.id) state.dbConnectionId = null;
     await reload();
     toast('Koneksi dihapus.', 'success');
   } catch (err) {
@@ -2831,11 +2876,6 @@ function bindStatic() {
   });
   $('dbTestBtn').addEventListener('click', testCurrentDbConnection);
   $('dbSyncBtn').addEventListener('click', syncCurrentDbAccounts);
-  $('dbEditConnBtn').addEventListener('click', () => {
-    const connection = currentDbConnection();
-    if (connection) openDbConnectionModal(connection);
-  });
-  $('dbDeleteConnBtn').addEventListener('click', deleteCurrentDbConnection);
   $('addDbAccountBtn').addEventListener('click', () => openDbAccountModal());
   $('emptyAddDbAccountBtn').addEventListener('click', () =>
     openDbAccountModal()

@@ -1399,6 +1399,48 @@ button {
   background: #10202c;
 }
 
+.db-connection:focus-visible {
+  outline: 2px solid rgba(47, 214, 255, 0.55);
+  outline-offset: 1px;
+}
+
+.db-connection-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.db-connection:hover .db-connection-actions,
+.db-connection:focus-within .db-connection-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.db-connection:hover .badge,
+.db-connection:focus-within .badge {
+  display: none;
+}
+
+.db-conn-action {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
+.db-conn-action.danger {
+  color: var(--red);
+  border-color: rgba(255, 92, 108, 0.35);
+}
+
+.db-conn-action.danger:hover {
+  background: rgba(255, 92, 108, 0.12);
+}
+
 .db-conn-icon {
   width: 30px;
   height: 30px;

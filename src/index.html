@@ -23,15 +23,15 @@
         </div>
 
         <div class="sidebar-nav">
-          <button class="nav-item" id="navCommands" type="button">
+          <button class="nav-item" id="navCommands" type="button" title="Buka Command Linux">
             <span class="nav-icon">⌨️</span>
             <span>Command Linux</span>
           </button>
-          <button class="nav-item" id="navMonitor" type="button">
+          <button class="nav-item" id="navMonitor" type="button" title="Buka Monitoring Sistem">
             <span class="nav-icon">📊</span>
             <span>Monitoring Sistem</span>
           </button>
-          <button class="nav-item" id="navDatabase" type="button">
+          <button class="nav-item" id="navDatabase" type="button" title="Buka Manajemen Database">
             <span class="nav-icon">🗄️</span>
             <span>Manajemen Database</span>
           </button>
@@ -76,9 +76,9 @@
           </div>
 
           <div class="topbar-actions" id="projectActions" hidden>
-            <button class="btn ghost" id="runAllBtn">▶ Run All</button>
-            <button class="btn ghost danger" id="stopAllBtn">■ Stop All</button>
-            <button class="btn primary" id="addServiceBtn">+ Service</button>
+            <button class="btn ghost" id="runAllBtn" title="Jalankan semua service di projek ini">▶ Run All</button>
+            <button class="btn ghost danger" id="stopAllBtn" title="Hentikan semua service di projek ini">■ Stop All</button>
+            <button class="btn primary" id="addServiceBtn" title="Tambah service ke projek ini">+ Service</button>
           </div>
         </header>
 
@@ -110,7 +110,7 @@
             <div class="home-section">
               <div class="home-section-head">
                 <h2>Semua Projek</h2>
-                <button class="btn ghost" id="homeAddProjectBtn">+ Tambah Projek</button>
+                <button class="btn ghost" id="homeAddProjectBtn" title="Tambah projek baru">+ Tambah Projek</button>
               </div>
               <div id="homeProjects" class="home-projects"></div>
             </div>
@@ -124,7 +124,7 @@
             <p id="emptyText">
               Tambahkan service pertama (Frontend, Backend, API, Storage, ...).
             </p>
-            <button class="btn primary" id="emptyActionBtn">+ Tambah Service</button>
+            <button class="btn primary" id="emptyActionBtn" title="Tambah service pertama">+ Tambah Service</button>
           </div>
         </section>
 
@@ -139,7 +139,7 @@
                 command lain.
               </p>
             </div>
-            <button class="btn primary" id="addCommandBtn" type="button">
+            <button class="btn primary" id="addCommandBtn" type="button" title="Tambah command baru">
               + Tambah Command
             </button>
           </div>
@@ -149,7 +149,7 @@
 
             <div id="commandEmpty" class="cmd-empty" hidden>
               <p>Belum ada command tersimpan.</p>
-              <button class="btn primary" id="emptyAddCommandBtn" type="button">
+              <button class="btn primary" id="emptyAddCommandBtn" type="button" title="Tambah command pertama">
                 + Tambah Command
               </button>
             </div>
@@ -160,14 +160,14 @@
               <span class="status-dot stopped" id="cmdDot"></span>
               <span id="cmdTitle">Output</span>
               <div class="cmd-output-actions">
-                <button class="btn tiny" id="cmdStopBtn" type="button">Stop</button>
-                <button class="btn tiny" id="cmdClearBtn" type="button">Bersihkan</button>
+                <button class="btn tiny" id="cmdStopBtn" type="button" title="Hentikan command yang berjalan">Stop</button>
+                <button class="btn tiny" id="cmdClearBtn" type="button" title="Bersihkan output command">Bersihkan</button>
               </div>
             </div>
             <pre id="cmdOutput" class="log-view">Pilih command untuk dijalankan…</pre>
             <div class="cmd-custom">
               <input id="cmdInput" type="text" placeholder="Atau jalankan command cepat (tanpa simpan)…" />
-              <button class="btn primary" id="cmdRunCustomBtn" type="button">Run</button>
+              <button class="btn primary" id="cmdRunCustomBtn" type="button" title="Jalankan command cepat">Run</button>
             </div>
           </div>
         </section>
@@ -230,11 +230,9 @@
                     <p id="dbConnMeta" class="muted"></p>
                   </div>
                   <div class="db-detail-actions">
-                    <button class="btn tiny" id="dbTestBtn" type="button">Test</button>
+                    <button class="btn tiny" id="dbTestBtn" type="button" title="Uji koneksi database">Test</button>
                     <button class="btn tiny" id="dbSyncBtn" type="button" title="Impor user dan perbarui akses dari server">Sinkron</button>
-                    <button class="btn tiny" id="dbEditConnBtn" type="button">Edit</button>
-                    <button class="btn tiny danger" id="dbDeleteConnBtn" type="button">Hapus</button>
-                    <button class="btn primary" id="addDbAccountBtn" type="button">+ Akun</button>
+                    <button class="btn primary" id="addDbAccountBtn" type="button" title="Tambah akun database">+ Akun</button>
                   </div>
                 </div>
 
@@ -254,7 +252,7 @@
                 <div id="dbAccountList" class="db-account-list"></div>
                 <div id="dbAccountEmpty" class="db-accounts-empty" hidden>
                   <p>Belum ada akun tercatat untuk koneksi ini.</p>
-                  <button class="btn ghost" id="emptyAddDbAccountBtn" type="button">
+                  <button class="btn ghost" id="emptyAddDbAccountBtn" type="button" title="Tambah akun pertama">
                     + Akun pertama
                   </button>
                 </div>
@@ -271,7 +269,7 @@
               <span id="logServiceName" class="muted"></span>
             </div>
             <div class="log-actions">
-              <button class="btn tiny" id="clearLogBtn">Bersihkan</button>
+              <button class="btn tiny" id="clearLogBtn" title="Bersihkan log service">Bersihkan</button>
             </div>
           </div>
           <pre id="logView" class="log-view">Pilih service untuk melihat log…</pre>
