@@ -17,7 +17,18 @@ const root = path.join(__dirname, '..');
 const version = prepare();
 
 const targetArgs = process.argv.slice(2);
-const args = targetArgs.length > 0 ? targetArgs : ['--linux'];
+const hasPlatformFlag = targetArgs.some((arg) => arg === '--linux' || arg === '-l');
+const hasBareTarget = targetArgs.some((arg) => !arg.startsWith('-'));
+let args;
+
+if (targetArgs.length === 0) {
+  args = ['--linux'];
+} else if (hasBareTarget && !hasPlatformFlag) {
+  // electron-builder v26 tidak menerima nama target tanpa flag platform.
+  args = ['--linux', ...targetArgs];
+} else {
+  args = [...targetArgs];
+}
 
 args.push(
   `--config.extraMetadata.version=${version}`,

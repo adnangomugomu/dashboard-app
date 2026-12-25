@@ -92,8 +92,9 @@ chmod +x dist/ADNANDEV-APP-1.0.1.AppImage
 ./dist/ADNANDEV-APP-1.0.1.AppImage
 ```
 
-> Di beberapa distro, AppImage butuh FUSE. Kalau tidak tersedia, jalankan
-> dengan `--appimage-extract-and-run`.
+> Build AppImage memakai runtime statis (`type2-runtime` 20251108, FUSE 3) sehingga
+> tidak membutuhkan `libfuse2`. Pastikan `fuse3` terpasang (default di distro modern).
+> Kalau FUSE tidak tersedia, jalankan dengan `--appimage-extract-and-run`.
 
 ### Mengatur versi major/minor
 
