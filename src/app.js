@@ -9,6 +9,7 @@ const state = {
   serviceId: null,
   dbConnectionId: null,
   dbDatabaseCache: {},
+  shutdown: { active: false },
   security: { encryptionAvailable: true, backend: 'unknown' },
   statuses: {}, // id -> { status, pid }
   logs: {}, // id -> string
@@ -188,6 +189,7 @@ function renderNav() {
   $('navCommands').classList.toggle('active', state.view === 'commands');
   $('navMonitor').classList.toggle('active', state.view === 'monitor');
   $('navDatabase').classList.toggle('active', state.view === 'database');
+  $('navShutdown').classList.toggle('active', state.view === 'shutdown');
   $('app').classList.toggle('db-focus', state.view === 'database');
 }
 
@@ -467,6 +469,14 @@ function renderHeader() {
     return;
   }
 
+  if (state.view === 'shutdown') {
+    $('projectTitle').textContent = 'Jadwal Shutdown PC';
+    $('projectSub').textContent =
+      'Pilih jam dan menit untuk mematikan PC sekali jalan.';
+    actions.hidden = true;
+    return;
+  }
+
   if (state.view === 'home') {
     const projects = state.data.projects;
     const services = projects.flatMap((p) => p.services);
@@ -502,12 +512,14 @@ function renderServices() {
   const commandsView = $('commandsView');
   const monitorView = $('monitorView');
   const databaseView = $('databaseView');
+  const shutdownView = $('shutdownView');
 
   if (state.view === 'commands') {
     projectArea.hidden = true;
     commandsView.hidden = false;
     monitorView.hidden = true;
     databaseView.hidden = true;
+    shutdownView.hidden = true;
     logPanel.hidden = true;
     renderCommands();
     return;
@@ -518,6 +530,7 @@ function renderServices() {
     commandsView.hidden = true;
     monitorView.hidden = false;
     databaseView.hidden = true;
+    shutdownView.hidden = true;
     logPanel.hidden = true;
     renderMonitor();
     return;
@@ -528,8 +541,20 @@ function renderServices() {
     commandsView.hidden = true;
     monitorView.hidden = true;
     databaseView.hidden = false;
+    shutdownView.hidden = true;
     logPanel.hidden = true;
     renderDatabase();
+    return;
+  }
+
+  if (state.view === 'shutdown') {
+    projectArea.hidden = true;
+    commandsView.hidden = true;
+    monitorView.hidden = true;
+    databaseView.hidden = true;
+    shutdownView.hidden = false;
+    logPanel.hidden = true;
+    renderShutdown();
     return;
   }
 
@@ -537,6 +562,7 @@ function renderServices() {
   commandsView.hidden = true;
   monitorView.hidden = true;
   databaseView.hidden = true;
+  shutdownView.hidden = true;
 
   if (state.view === 'home') {
     list.textContent = '';
@@ -844,6 +870,17 @@ function openMonitor() {
 function openDatabase() {
   state.view = 'database';
   renderAll();
+}
+
+async function openShutdown() {
+  state.view = 'shutdown';
+  renderAll();
+  try {
+    state.shutdown = await bridge.shutdownStatus();
+    renderShutdown();
+  } catch {
+    /* tampilkan state terakhir bila status gagal diambil */
+  }
 }
 
 function selectProject(id) {
@@ -2872,11 +2909,189 @@ async function deleteCurrentDbConnection(target) {
 }
 
 
+// ------------------------------------------------------- jadwal shutdown
+
+let shutdownTicker = null;
+
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+function populateShutdownSelects() {
+  const hourSelect = $('shutdownHour');
+  const minuteSelect = $('shutdownMinute');
+  if (!hourSelect || !minuteSelect || hourSelect.options.length > 0) return;
+
+  for (let hour = 0; hour < 24; hour += 1) {
+    const option = el('option', null, pad2(hour));
+    option.value = String(hour);
+    hourSelect.append(option);
+  }
+  for (let minute = 0; minute < 60; minute += 1) {
+    const option = el('option', null, pad2(minute));
+    option.value = String(minute);
+    minuteSelect.append(option);
+  }
+
+  // Default: 30 menit dari sekarang, dibulatkan ke atas kelipatan 5 menit.
+  const now = new Date();
+  let totalMenit = now.getHours() * 60 + now.getMinutes() + 30;
+  totalMenit = Math.ceil(totalMenit / 5) * 5;
+  totalMenit %= 24 * 60;
+  hourSelect.value = String(Math.floor(totalMenit / 60));
+  minuteSelect.value = String(totalMenit % 60);
+}
+
+function setShutdownSelects(hour, minute) {
+  const hourSelect = $('shutdownHour');
+  const minuteSelect = $('shutdownMinute');
+  if (!hourSelect || !minuteSelect || hour == null || minute == null) return;
+  hourSelect.value = String(hour);
+  minuteSelect.value = String(minute);
+}
+
+function formatShutdownTarget(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const dayDiff = Math.round(
+    (new Date(date.getFullYear(), date.getMonth(), date.getDate()) -
+      new Date(now.getFullYear(), now.getMonth(), now.getDate())) /
+      86400000
+  );
+  const label =
+    dayDiff === 0
+      ? 'Hari ini'
+      : dayDiff === 1
+        ? 'Besok'
+        : date.toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          });
+  return `${label}, ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function formatShutdownDuration(ms) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
+}
+
+function stopShutdownTicker() {
+  if (shutdownTicker) {
+    clearInterval(shutdownTicker);
+    shutdownTicker = null;
+  }
+}
+
+function updateShutdownCountdown() {
+  const status = state.shutdown;
+  const detail = $('shutdownStatusDetail');
+  if (!detail || !status || !status.active || !status.scheduledAt) return;
+
+  const targetMs = Date.parse(status.scheduledAt);
+  if (!Number.isFinite(targetMs)) return;
+
+  const diff = targetMs - Date.now();
+  if (diff <= 0) {
+    detail.textContent = 'Menjalankan shutdown…';
+    return;
+  }
+  detail.textContent = `${formatShutdownTarget(status.scheduledAt)} · shutdown dalam ${formatShutdownDuration(diff)}`;
+}
+
+function renderShutdown() {
+  if (!state.shutdown) state.shutdown = { active: false };
+  const status = state.shutdown;
+  const active = Boolean(status.active && status.scheduledAt);
+  const dot = $('shutdownDot');
+  const title = $('shutdownStatusTitle');
+  const detail = $('shutdownStatusDetail');
+  const cancelBtn = $('cancelShutdownBtn');
+  if (!dot || !title || !detail || !cancelBtn) return;
+
+  cancelBtn.hidden = !active;
+
+  if (active) {
+    setShutdownSelects(status.hour, status.minute);
+    dot.className = 'status-dot starting';
+    title.textContent = `Shutdown dijadwalkan pukul ${pad2(status.hour)}:${pad2(status.minute)}`;
+    if (!shutdownTicker) {
+      shutdownTicker = setInterval(updateShutdownCountdown, 1000);
+    }
+    updateShutdownCountdown();
+    return;
+  }
+
+  stopShutdownTicker();
+  if (status.lastError) {
+    dot.className = 'status-dot error';
+    title.textContent = 'Gagal menjalankan shutdown';
+    detail.textContent = status.lastError;
+  } else if (status.lastFiredAt) {
+    dot.className = 'status-dot stopped';
+    title.textContent = 'Jadwal shutdown sudah dijalankan';
+    detail.textContent =
+      'Jadwal direset otomatis dan tidak aktif lagi saat PC menyala kembali.';
+  } else {
+    dot.className = 'status-dot stopped';
+    title.textContent = 'Belum ada jadwal';
+    detail.textContent = 'Pilih waktu lalu klik Simpan Jadwal.';
+  }
+}
+
+async function saveShutdown() {
+  const hour = Number($('shutdownHour').value);
+  const minute = Number($('shutdownMinute').value);
+  const button = $('saveShutdownBtn');
+  if (button) button.disabled = true;
+  try {
+    const result = await bridge.scheduleShutdown(hour, minute);
+    if (!result || !result.ok) {
+      toast((result && result.error) || 'Gagal menyimpan jadwal shutdown.', 'error');
+      return;
+    }
+    state.shutdown = result;
+    renderShutdown();
+    toast(
+      `Jadwal shutdown disimpan pukul ${pad2(result.hour)}:${pad2(result.minute)}.`,
+      'success'
+    );
+  } catch (err) {
+    toast(
+      err && err.message ? err.message : 'Gagal menyimpan jadwal shutdown.',
+      'error'
+    );
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function cancelShutdown() {
+  try {
+    const result = await bridge.cancelShutdown();
+    if (result && result.ok) state.shutdown = result;
+    renderShutdown();
+    toast('Jadwal shutdown dibatalkan.', 'success');
+  } catch (err) {
+    toast(
+      err && err.message ? err.message : 'Gagal membatalkan jadwal shutdown.',
+      'error'
+    );
+  }
+}
+
 function bindStatic() {
   $('brandHome').addEventListener('click', goHome);
   $('navCommands').addEventListener('click', openCommands);
   $('navMonitor').addEventListener('click', openMonitor);
   $('navDatabase').addEventListener('click', openDatabase);
+  $('navShutdown').addEventListener('click', openShutdown);
+  $('saveShutdownBtn').addEventListener('click', saveShutdown);
+  $('cancelShutdownBtn').addEventListener('click', cancelShutdown);
 
   $('addDbConnectionBtn').addEventListener('click', () =>
     openDbConnectionModal()
@@ -2998,7 +3213,14 @@ async function refreshServerStatus() {
 
 async function init() {
   bindStatic();
+  populateShutdownSelects();
   state.data = await bridge.getData();
+
+  try {
+    state.shutdown = await bridge.shutdownStatus();
+  } catch {
+    /* abaikan; anggap belum ada jadwal */
+  }
 
   try {
     const version = await bridge.getVersion();
@@ -3032,6 +3254,11 @@ async function init() {
       renderServices();
       renderLogHeader();
     }
+  });
+
+  bridge.onShutdownUpdate((status) => {
+    state.shutdown = status || { active: false };
+    renderShutdown();
   });
 
   bridge.onCommandData((text) => appendCommandOutput(text));

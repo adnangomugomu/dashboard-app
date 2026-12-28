@@ -53,6 +53,13 @@ contextBridge.exposeInMainWorld('api', {
   clearCommand: () => ipcRenderer.invoke('command:clear'),
   commandStatus: () => ipcRenderer.invoke('command:status'),
 
+  shutdownStatus: () => ipcRenderer.invoke('shutdown:status'),
+  scheduleShutdown: (hour, minute) =>
+    ipcRenderer.invoke('shutdown:schedule', hour, minute),
+  cancelShutdown: () => ipcRenderer.invoke('shutdown:cancel'),
+  onShutdownUpdate: (callback) =>
+    ipcRenderer.on('shutdown:update', (_event, payload) => callback(payload)),
+
   onMonitorData: (callback) =>
     ipcRenderer.on('monitor:data', (_event, payload) => callback(payload)),
   onMonitorExit: (callback) =>

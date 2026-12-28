@@ -27,6 +27,8 @@ kamu dari satu layar. Tidak perlu lagi buka banyak tab terminal dan mengetik
   - **Manajemen Database** — simpan koneksi MySQL/MariaDB dan PostgreSQL (lewat
     SSH atau langsung host:port), catat akun per koneksi, atur hak akses per
     database, ganti password langsung ke server, dan sinkron akun dari server.
+  - **Jadwal Shutdown** — pilih jam dan menit untuk mematikan PC otomatis.
+    Jadwal berjalan sekali, lalu direset saat PC dinyalakan kembali.
 - **Halaman Beranda** — klik logo AdnanDev untuk kembali ke Beranda. Menampilkan
   total projek, total service, jumlah service berjalan, dan jumlah error.
 - **Ikon per service** — pilih ikon (globe, server, database, API, docker, dll)

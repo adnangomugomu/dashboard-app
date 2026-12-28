@@ -35,6 +35,10 @@
             <span class="nav-icon">🗄️</span>
             <span>Manajemen Database</span>
           </button>
+          <button class="nav-item" id="navShutdown" type="button" title="Buka Jadwal Shutdown PC">
+            <span class="nav-icon">⏰</span>
+            <span>Jadwal Shutdown</span>
+          </button>
         </div>
 
         <div class="sidebar-head">
@@ -258,6 +262,65 @@
                 </div>
               </div>
             </section>
+          </div>
+        </section>
+
+        <section id="shutdownView" class="shutdown-view" hidden>
+          <div class="shutdown-toolbar">
+            <div>
+              <h2>Jadwal Shutdown PC</h2>
+              <p>
+                Pilih jam dan menit, lalu klik Simpan Jadwal. Jadwal hanya
+                berjalan sekali dan otomatis direset setelah PC menyala kembali.
+              </p>
+            </div>
+          </div>
+
+          <div class="shutdown-card">
+            <div class="shutdown-picker">
+              <label class="shutdown-field" for="shutdownHour">
+                <span>Jam</span>
+                <select id="shutdownHour" title="Pilih jam shutdown"></select>
+              </label>
+              <span class="shutdown-colon" aria-hidden="true">:</span>
+              <label class="shutdown-field" for="shutdownMinute">
+                <span>Menit</span>
+                <select id="shutdownMinute" title="Pilih menit shutdown"></select>
+              </label>
+              <button
+                class="btn primary shutdown-save"
+                id="saveShutdownBtn"
+                type="button"
+                title="Simpan jadwal shutdown"
+              >
+                Simpan Jadwal
+              </button>
+            </div>
+
+            <div class="shutdown-status" id="shutdownStatus">
+              <span class="status-dot stopped" id="shutdownDot"></span>
+              <div class="shutdown-status-text">
+                <strong id="shutdownStatusTitle">Belum ada jadwal</strong>
+                <span id="shutdownStatusDetail">
+                  Pilih waktu lalu klik Simpan Jadwal.
+                </span>
+              </div>
+              <button
+                class="btn danger"
+                id="cancelShutdownBtn"
+                type="button"
+                title="Batalkan jadwal shutdown"
+                hidden
+              >
+                Batalkan Jadwal
+              </button>
+            </div>
+
+            <p class="shutdown-note">
+              PC akan dimatikan otomatis pukul waktu yang dipilih. Setelah
+              dijalankan, jadwal dibersihkan dan tidak aktif lagi saat PC
+              dinyalakan kembali.
+            </p>
           </div>
         </section>
 

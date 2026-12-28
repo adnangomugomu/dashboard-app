@@ -24,6 +24,7 @@ const PresenceClient = require('./presence-client.cjs');
 const serverConfig = require('./server-config.cjs');
 const DbManager = require('./db-manager.cjs');
 const dbCrypto = require('./db-crypto.cjs');
+const { ShutdownScheduler } = require('./shutdown-scheduler.cjs');
 
 app.setName('ADNANDEV-APP');
 
@@ -46,6 +47,7 @@ let monitor = null;
 let runner = null;
 let monitorLayar = null;
 let presence = null;
+let shutdownScheduler = null;
 
 function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -444,6 +446,26 @@ function registerIpc() {
   });
   ipcMain.handle('command:status', () => runner.status());
 
+  // -------------------------------------------------- jadwal shutdown PC
+
+  ipcMain.handle('shutdown:status', () => shutdownScheduler.status());
+
+  ipcMain.handle('shutdown:schedule', (_e, hour, minute) => {
+    try {
+      return { ok: true, ...shutdownScheduler.schedule(hour, minute) };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err && err.message ? err.message : 'Gagal menyimpan jadwal.',
+      };
+    }
+  });
+
+  ipcMain.handle('shutdown:cancel', () => ({
+    ok: true,
+    ...shutdownScheduler.cancel(),
+  }));
+
   // -------------------------------------------------- manajemen database
 
   ipcMain.handle('db:test', async (_e, payload) => {
@@ -705,6 +727,9 @@ if (!app.requestSingleInstanceLock()) {
     runner = new CommandRunner();
     monitorLayar = new MonitorClient();
     presence = new PresenceClient();
+    shutdownScheduler = new ShutdownScheduler({
+      onChange: (status) => send('shutdown:update', status),
+    });
 
     monitor.on('data', (data) => send('monitor:data', data));
     monitor.on('exit', (payload) => send('monitor:exit', payload));
@@ -792,6 +817,7 @@ app.on('before-quit', () => {
   }
   if (monitorLayar) monitorLayar.stop();
   if (presence) presence.stop();
+  if (shutdownScheduler) shutdownScheduler.cancel();
 });
 
 // Bersihkan proses juga saat aplikasi dihentikan lewat sinyal (mis. kill).
@@ -806,6 +832,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     }
     if (monitorLayar) monitorLayar.stop();
     if (presence) presence.stop();
+    if (shutdownScheduler) shutdownScheduler.cancel();
     app.quit();
   });
 }

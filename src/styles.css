@@ -560,6 +560,131 @@ button {
   flex-shrink: 0;
 }
 
+/* ============ JADWAL SHUTDOWN ============ */
+.shutdown-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 28px 16px;
+}
+
+.shutdown-toolbar h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.shutdown-toolbar p {
+  margin: 4px 0 0;
+  max-width: 640px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.shutdown-card {
+  width: 100%;
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #111821 0%, #0d141c 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.shutdown-picker {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.shutdown-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shutdown-field span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.shutdown-field select {
+  width: 104px;
+  padding: 10px 12px;
+  border: 1px solid #26313f;
+  border-radius: 10px;
+  background: #0a0f16;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  cursor: pointer;
+}
+
+.shutdown-field select:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(47, 214, 255, 0.12);
+}
+
+.shutdown-colon {
+  padding-bottom: 9px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.shutdown-save {
+  margin-left: 6px;
+  padding: 11px 18px;
+}
+
+.shutdown-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: #0a0f16;
+}
+
+.shutdown-status-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shutdown-status-text strong {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.shutdown-status-text span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.shutdown-note {
+  margin: 0;
+  color: var(--muted-2);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
 /* ============ BUTTONS ============ */
 .btn {
   border-radius: 9px;
