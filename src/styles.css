@@ -1271,6 +1271,97 @@ button {
   flex-shrink: 0;
 }
 
+.saved-command-hover-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(8px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 0.18s;
+}
+
+.saved-command:hover .saved-command-hover-actions,
+.saved-command:focus-within .saved-command-hover-actions {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 0s;
+}
+
+@media (hover: none) {
+  .saved-command-hover-actions {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saved-command-hover-actions {
+    transition: none;
+  }
+}
+
+.saved-command-action {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.saved-command-action:hover {
+  background: #182230;
+  border-color: #2c3b4d;
+  color: var(--text);
+}
+
+.saved-command-action.danger {
+  color: var(--red);
+  border-color: rgba(255, 92, 108, 0.25);
+}
+
+.saved-command-action.danger:hover {
+  background: rgba(255, 92, 108, 0.12);
+  border-color: rgba(255, 92, 108, 0.45);
+  color: var(--red);
+}
+
+.saved-command-action:focus-visible {
+  outline: 2px solid rgba(47, 214, 255, 0.65);
+  outline-offset: 2px;
+}
+
+.saved-command-action .icon {
+  width: 15px;
+  height: 15px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .cmd-empty {
   padding: 40px 24px;
   border: 1px dashed var(--border);

@@ -1486,7 +1486,7 @@ function renderCommands() {
 
 function buildSavedCommand(command) {
   const card = el('div', 'saved-command');
-  const icon = el('div', 'saved-command-icon', command.icon || '⌨️');
+  const iconBox = el('div', 'saved-command-icon', command.icon || '⌨️');
 
   const info = el('div', 'saved-command-info');
   const title = el('strong', null, command.name);
@@ -1518,18 +1518,24 @@ function buildSavedCommand(command) {
     runLinuxCommand(command.command);
   });
 
-  const editBtn = el('button', 'btn tiny', '✎');
+  const editBtn = el('button', 'saved-command-action');
   editBtn.type = 'button';
   editBtn.title = 'Ubah command';
+  editBtn.setAttribute('aria-label', 'Ubah command');
+  editBtn.append(icon('edit'));
   editBtn.addEventListener('click', () => openCommandModal(command));
 
-  const delBtn = el('button', 'btn tiny danger', '🗑');
+  const delBtn = el('button', 'saved-command-action danger');
   delBtn.type = 'button';
   delBtn.title = 'Hapus command';
+  delBtn.setAttribute('aria-label', 'Hapus command');
+  delBtn.append(icon('trash'));
   delBtn.addEventListener('click', () => deleteSavedCommand(command));
 
-  actions.append(runBtn, editBtn, delBtn);
-  card.append(icon, info, actions);
+  const hoverActions = el('div', 'saved-command-hover-actions');
+  hoverActions.append(editBtn, delBtn);
+  actions.append(runBtn, hoverActions);
+  card.append(iconBox, info, actions);
   return card;
 }
 
